@@ -11,12 +11,12 @@ export const AboutUs: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-gradient-to-r from-forest to-forest-dark text-cream p-8 sm:p-16 rounded-3xl relative overflow-hidden shadow-luxury">
           <div className="relative z-10 max-w-2xl space-y-4">
-            <span className="text-xs font-bold uppercase tracking-widest text-gold">About JEEVAN SHAILI</span>
+            <span className="text-xs font-bold uppercase tracking-widest text-gold">About Jeevan Shaili Ayurveda</span>
             <h1 className="font-serif text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
               Traditional Ayurvedic Oral Care for Everyday Life
             </h1>
             <p className="text-cream/80 text-sm sm:text-base leading-relaxed">
-              Rooted in Banda, Uttar Pradesh, JEEVAN SHAILI PVT. LTD. presents Ayurvedic Dant Manjan inspired by traditional oral care practices.
+              Rooted in Banda, Uttar Pradesh, Jeevan Shaili Ayurveda presents Dant Manjan inspired by traditional oral care practices.
             </p>
           </div>
         </div>
@@ -54,7 +54,7 @@ export const AboutUs: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12 space-y-2">
             <span className="text-xs font-bold uppercase tracking-widest text-gold">Our Guiding Pillars</span>
-            <h2 className="font-serif text-3xl font-extrabold text-forest">The JEEVAN SHAILI Commitment</h2>
+            <h2 className="font-serif text-3xl font-extrabold text-forest">The Jeevan Shaili Ayurveda Commitment</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -84,9 +84,9 @@ export const AboutUs: React.FC = () => {
 
             <div className="bg-white p-6 rounded-2xl border border-cream-dark space-y-3">
               <MapPin className="w-8 h-8 text-gold" />
-              <h4 className="font-bold text-forest text-base">Banda, UP Heritage</h4>
+              <h4 className="font-bold text-forest text-base">Based in Banda, Uttar Pradesh</h4>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Bottled and packaged in Banda, connecting ancient regional wisdom with modern clean standards.
+                Jeevan Shaili Ayurveda is based in Banda, Uttar Pradesh, India.
               </p>
             </div>
           </div>
@@ -99,10 +99,8 @@ export const AboutUs: React.FC = () => {
           <div className="flex items-start gap-4">
             <MapPin className="w-8 h-8 text-gold shrink-0 mt-1" />
             <div>
-              <h4 className="font-serif font-bold text-forest text-base">Headquarters &amp; Hub</h4>
+              <h4 className="font-serif font-bold text-forest text-base">Company Contact Address</h4>
               <p className="text-xs text-slate-600 mt-1">
-                Founded by {SITE.founder}.<br />
-                Website developed by {SITE.developer}.<br />
                 {SITE.companyName}<br />
                 {SITE.location}
               </p>

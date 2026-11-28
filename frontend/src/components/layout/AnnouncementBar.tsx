@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, Truck, ShieldCheck } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 
 export const AnnouncementBar: React.FC = () => {
   return (
@@ -8,16 +8,11 @@ export const AnnouncementBar: React.FC = () => {
         <div className="flex items-center gap-2 justify-center">
           <Sparkles className="w-3.5 h-3.5 text-gold animate-pulse" />
           <span>
-            🌿 JEEVAN SHAILI Ayurvedic Dant Manjan from <strong className="text-gold">Banda, UP</strong>
+            🌿 Jeevan Shaili Ayurveda Dant Manjan from <strong className="text-gold">Banda, UP</strong>
           </span>
         </div>
-        <div className="hidden md:flex items-center gap-6 text-cream/80 text-[11px]">
-          <span className="flex items-center gap-1.5">
-            <Truck className="w-3.5 h-3.5 text-gold" /> Free Delivery on Orders ₹499+
-          </span>
-          <span className="flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-gold" /> Cash on Delivery Available
-          </span>
+        <div className="hidden md:block text-cream/80 text-[11px]">
+          प्राकृतिक का वरदान, आयुर्वेद का विधान
         </div>
       </div>
     </div>

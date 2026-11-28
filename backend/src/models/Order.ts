@@ -76,7 +76,7 @@ const orderSchema = new Schema<IOrder>({
     price: { type: Number, required: true },
     salePrice: Number,
     quantity: { type: Number, required: true, min: 1 },
-    volume: { type: String, default: '100ml' }
+    volume: { type: String, default: '100 g' }
   }],
   pricing: {
     subtotal: { type: Number, required: true },

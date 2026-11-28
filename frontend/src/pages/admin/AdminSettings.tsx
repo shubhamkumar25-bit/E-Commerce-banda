@@ -4,13 +4,13 @@ import { api } from '../../services/api';
 
 export const AdminSettings: React.FC = () => {
   const [settings, setSettings] = useState({
-    brandName: 'JEEVAN SHAILI',
+    brandName: 'Jeevan Shaili Ayurveda',
     phone: '+91 7607033877',
     email: 'jeevanshailipvtltd@gmail.com',
     location: 'BANGALIPURA, BANDA, UTTAR PRADESH - 210001, INDIA',
-    shippingCharge: 49,
-    freeShippingMinimum: 499,
-    codEnabled: true,
+    shippingCharge: '',
+    freeShippingMinimum: '',
+    codEnabled: false,
   });
 
   const [saving, setSaving] = useState(false);
@@ -19,7 +19,12 @@ export const AdminSettings: React.FC = () => {
   useEffect(() => {
     api.getAdminSettings().then((data) => {
       if (data && Object.keys(data).length > 0) {
-        setSettings((prev) => ({ ...prev, ...data }));
+        setSettings((prev) => ({
+          ...prev,
+          ...data,
+          shippingCharge: data.shippingCharge === undefined ? prev.shippingCharge : String(data.shippingCharge),
+          freeShippingMinimum: data.freeShippingMinimum === undefined ? prev.freeShippingMinimum : String(data.freeShippingMinimum)
+        }));
       }
     }).catch(() => {});
   }, []);
@@ -29,7 +34,11 @@ export const AdminSettings: React.FC = () => {
     setSaving(true);
     setSaved(false);
     try {
-      await api.saveAdminSettings(settings);
+      await api.saveAdminSettings({
+        ...settings,
+        shippingCharge: Number(settings.shippingCharge),
+        freeShippingMinimum: Number(settings.freeShippingMinimum)
+      });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (err: any) {
@@ -108,8 +117,10 @@ export const AdminSettings: React.FC = () => {
               <label className="block font-bold text-forest uppercase mb-1">Standard Delivery Fee (₹)</label>
               <input
                 type="number"
+                min="0"
+                required
                 value={settings.shippingCharge}
-                onChange={(e) => setSettings({ ...settings, shippingCharge: Number(e.target.value) })}
+                onChange={(e) => setSettings({ ...settings, shippingCharge: e.target.value })}
                 className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold font-bold"
               />
             </div>
@@ -118,8 +129,10 @@ export const AdminSettings: React.FC = () => {
               <label className="block font-bold text-forest uppercase mb-1">Free Shipping Order Minimum (₹)</label>
               <input
                 type="number"
+                min="0"
+                required
                 value={settings.freeShippingMinimum}
-                onChange={(e) => setSettings({ ...settings, freeShippingMinimum: Number(e.target.value) })}
+                onChange={(e) => setSettings({ ...settings, freeShippingMinimum: e.target.value })}
                 className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold font-bold"
               />
             </div>

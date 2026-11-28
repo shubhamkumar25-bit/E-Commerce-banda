@@ -1,38 +1,17 @@
 import React, { useState } from 'react';
-import { ChevronDown, HelpCircle } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 
 export const FAQ: React.FC = () => {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   const faqs = [
-    {
-      q: 'What is Jeevan Shaili Ayurvedic Dant Manjan?',
-      a: 'Jeevan Shaili Ayurvedic Dant Manjan is a herbal tooth powder inspired by traditional Ayurvedic oral care practices. Use it according to the product packaging.'
-    },
-    {
-      q: 'How do I use Dant Manjan properly?',
-      a: 'Use Jeevan Shaili Ayurvedic Dant Manjan according to the instructions on the product packaging.'
-    },
-    {
-      q: 'Can I use Dant Manjan every day?',
-      a: 'Follow the usage guidance printed on the product packaging and consult a qualified dental professional for individual concerns.'
-    },
-    {
-      q: 'Do I need to create an account to order?',
-      a: 'No. JEEVAN SHAILI provides guest checkout. You can place an order by providing your shipping address and contact number.'
-    },
-    {
-      q: 'What payment options are available?',
-      a: 'We accept Cash on Delivery (COD) across all serviceable Indian PIN codes, as well as online payments via Razorpay supporting UPI (Google Pay, PhonePe, Paytm), RuPay cards, Visa, Mastercard, and Net Banking.'
-    },
-    {
-      q: 'How long does delivery take from Banda, Uttar Pradesh?',
-      a: 'Orders within Uttar Pradesh are typically delivered within 2-3 business days. Orders to other states in India take 4-5 business days. You can track your parcel live on our Track My Order page.'
-    },
-    {
-      q: 'Where is JEEVAN SHAILI based?',
-      a: 'JEEVAN SHAILI PVT. LTD. is based in Bangalipura, Banda, Uttar Pradesh - 210001, India.'
-    }
+    { q: 'What is Jeevan Shaili Ayurveda Dant Manjan?', a: 'It is a herbal tooth powder presented as a traditional Ayurvedic oral-care product.' },
+    { q: 'What is the net weight?', a: 'The product is described by the brand as 100 g. Please check the product packaging for the declared net quantity.' },
+    { q: 'How many ingredients are included?', a: 'The brand has supplied a list of 36 ingredients. The listed quantities total 102 g, so the final formula needs confirmation against the 100 g product.' },
+    { q: 'What are the ingredients?', a: 'See the complete brand-supplied ingredient names and quantities on the Ingredients page. The quantities are shown as supplied and are not independently validated.' },
+    { q: 'How should I use the product?', a: 'Usage instructions have not been confirmed here. Follow the directions printed on the product packaging and consult a qualified dental professional if you have questions.' },
+    { q: 'How can I place an order?', a: 'Visit the product page to see current availability and configured pricing. Checkout options depend on the store configuration.' },
+    { q: 'What are the shipping and return policies?', a: 'Shipping and return details are subject to the current store configuration. Please contact the brand before ordering if you need confirmation.' }
   ];
 
   return (
@@ -45,7 +24,7 @@ export const FAQ: React.FC = () => {
           Frequently Asked Questions
         </h1>
         <p className="text-slate-600 text-xs sm:text-sm">
-          Everything you need to know about JEEVAN SHAILI Ayurvedic Dant Manjan and ordering.
+          Product details and answers based on information currently confirmed by the brand.
         </p>
       </div>
 

@@ -27,7 +27,7 @@ async function seed() {
       throw new Error('ADMIN_PASSWORD is required to create the initial admin account.');
     }
     await Admin.create({
-      name: 'JEEVAN SHAILI Admin',
+      name: 'Jeevan Shaili Ayurveda Admin',
       email: adminEmail,
       password: await bcrypt.hash(adminPassword, 12),
       role: 'superadmin',
@@ -53,19 +53,18 @@ async function seed() {
       name: 'Jeevan Shaili Ayurvedic Dant Manjan',
       slug: 'jeevan-shaili-ayurvedic-dant-manjan',
       shortDescription: 'Herbal tooth powder inspired by traditional Ayurvedic oral care practices.',
-      description: 'Jeevan Shaili Ayurvedic Dant Manjan is inspired by traditional Ayurvedic oral care practices. Make it a part of your daily oral care routine. Display the actual ingredients, usage instructions and product information according to the product packaging.',
+      description: 'Jeevan Shaili Ayurveda Dant Manjan is a herbal tooth powder presented as a traditional Ayurvedic oral-care product. Refer to the product packaging for confirmed ingredients, directions and product information.',
       category: category._id,
       images: [PRODUCT_IMAGE],
-      price: 299,
-      salePrice: 249,
-      volume: 'Tooth powder',
-      stock: 150,
+      price: 0,
+      volume: '100 g',
+      stock: 0,
       sku: 'JS-DM-001',
-      isFeatured: true,
-      isBestSeller: true,
+      isFeatured: false,
+      isBestSeller: false,
       isActive: true,
       ingredients: [],
-      howToUse: 'Use according to the instructions on the product packaging.',
+      howToUse: '',
       storage: '',
       manufacturingInfo: '',
       expiryInfo: '',
@@ -74,20 +73,19 @@ async function seed() {
   }
 
   const settings = [
-    ['brandName', 'JEEVAN SHAILI'],
+    ['brandName', 'Jeevan Shaili Ayurveda'],
     ['companyName', 'JEEVAN SHAILI PVT. LTD.'],
-    ['tagline', 'प्राकृतिक शुद्धता और प्राचीन ज्ञान से परिपूर्ण स्वास्थ्य का सच्चा साथी!'],
+    ['tagline', 'प्राकृतिक का वरदान, आयुर्वेद का विधान'],
     ['phone', '+91 7607033877'],
     ['email', 'jeevanshailipvtltd@gmail.com'],
-    ['location', 'BANGALIPURA, BANDA, UTTAR PRADESH - 210001, INDIA'],
-    ['codEnabled', true]
+    ['location', 'BANGALIPURA, BANDA, UTTAR PRADESH - 210001, INDIA']
   ] as const;
   for (const [key, value] of settings) {
     await WebsiteSettings.findOneAndUpdate({ key }, { key, value }, { upsert: true, new: true });
   }
 
   await mongoose.disconnect();
-  console.log('JEEVAN SHAILI database seed completed.');
+  console.log('Jeevan Shaili Ayurveda database seed completed.');
 }
 
 seed().catch(async (error) => {

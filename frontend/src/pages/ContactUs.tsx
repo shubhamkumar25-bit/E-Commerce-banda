@@ -40,7 +40,7 @@ export const ContactUs: React.FC = () => {
           We Are Here For You
         </span>
         <h1 className="font-serif text-3xl sm:text-5xl font-extrabold text-forest">
-          Get in Touch with JEEVAN SHAILI
+          Get in Touch with Jeevan Shaili Ayurveda
         </h1>
         <p className="text-slate-600 text-sm">
           Have questions about Ayurvedic Dant Manjan, bulk orders, or your delivery? Reach our team in Banda, Uttar Pradesh.
@@ -60,7 +60,7 @@ export const ContactUs: React.FC = () => {
               <div className="flex items-start gap-3.5">
                 <MapPin className="w-5 h-5 text-gold shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold text-white text-sm">Manufacturing &amp; Office</p>
+                  <p className="font-bold text-white text-sm">Company Contact Address</p>
                   <p className="text-cream/80 text-xs mt-0.5">
                     {SITE.companyName}<br />
                     {SITE.location}
@@ -93,7 +93,7 @@ export const ContactUs: React.FC = () => {
             <div className="pt-4 border-t border-cream/20">
               <p className="text-xs text-cream/70 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-gold shrink-0" />
-                100% Customer Satisfaction Guarantee
+                Contact us for product and order questions.
               </p>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, ArrowRight, Droplets, Leaf, ShieldCheck, Heart } from 'lucide-react';
+import { ArrowRight, Leaf } from 'lucide-react';
 
 export const OurStory: React.FC = () => {
   return (
@@ -12,48 +12,51 @@ export const OurStory: React.FC = () => {
           Our Brand Journey
         </span>
         <h1 className="font-serif text-3xl sm:text-5xl font-extrabold text-forest tracking-tight">
-          The Story Behind JEEVAN SHAILI
+          The Story Behind Jeevan Shaili Ayurveda
         </h1>
         <p className="text-slate-600 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
-          How JEEVAN SHAILI PVT. LTD. brings Ayurvedic-inspired Dant Manjan from Banda, Uttar Pradesh to everyday oral care.
+          How Jeevan Shaili Ayurveda shares Dant Manjan from Banda, Uttar Pradesh, inspired by traditional oral-care practices.
         </p>
       </section>
 
       {/* Main Narrative Article */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6">
         <div className="bg-white p-8 sm:p-14 rounded-3xl border border-cream-dark shadow-sm space-y-8 text-sm sm:text-base text-slate-700 leading-relaxed">
-          
           <div className="space-y-4">
-            <h2 className="font-serif text-2xl font-bold text-forest">The Problem with Abrasive Dental Cleansing</h2>
+            <h2 className="font-serif text-2xl font-bold text-forest">Our approach</h2>
             <p>
-              For generations in Indian households, Dant Manjan (traditional tooth powder) was revered for its extraordinary botanical ingredients — Babool, Clove, Bakul, and Neem. However, dry powders suffer from a significant biological drawback: friction.
+              Jeevan Shaili Ayurveda is dedicated to presenting traditional Ayurvedic oral-care formulations
+              inspired by natural herbs and traditional Indian practices.
             </p>
             <p>
-              When applied with a toothbrush or vigorous fingertip brushing, abrasive particles of chalk, ash, or ground shells can progressively wear down delicate tooth enamel and recede sensitive gingival tissue. At the same time, modern commercial pastes often contain artificial surfactants like Sodium Lauryl Sulfate (SLS), saccharin, and synthetic dyes that disturb the natural oral microbiome.
+              Our focus is to share product identity and ingredient information clearly, and to build customer
+              trust through transparent communication. We do not make unsupported promises about treating
+              dental or gum disease.
             </p>
           </div>
 
           <div className="p-6 bg-cream rounded-2xl border-l-4 border-gold space-y-2">
-            <h3 className="font-serif font-bold text-forest text-lg">The JEEVAN SHAILI Vision</h3>
-            <p className="italic text-slate-700 text-sm">
-              "What if the therapeutic essence of traditional Ayurvedic dant-manjan herbs could be delivered in an unctuous, non-abrasive liquid medium? A formulation that cleanses gently, penetrates deep between teeth, and protects enamel instead of scratching it."
+            <h3 className="font-serif font-bold text-forest text-lg">Product identity</h3>
+            <p className="text-slate-700 text-sm">
+              Jeevan Shaili Ayurveda Dant Manjan is a herbal tooth powder. Ingredient names and quantities are shown as
+              supplied by the brand; the final formula and usage directions should be confirmed against the
+              product packaging and manufacturing details.
             </p>
           </div>
 
           <div className="space-y-4">
-            <h2 className="font-serif text-2xl font-bold text-forest">Born in Banda, Uttar Pradesh</h2>
+            <h2 className="font-serif text-2xl font-bold text-forest">Transparent information</h2>
             <p>
-              Based in Banda, Uttar Pradesh, JEEVAN SHAILI PVT. LTD. is committed to transparent, packaging-led Ayurvedic oral care.
-            </p>
-            <p>
-              The product is <strong>Jeevan Shaili Ayurvedic Dant Manjan</strong>, a herbal tooth powder. Use it according to the instructions and information on the product packaging.
+              The supplied ingredient quantities currently total 102 g although the product is described as
+              100 g. We preserve the listed quantities and ask the brand to confirm the final manufacturing
+              formula before it is treated as a 100 g formula.
             </p>
           </div>
 
           <div className="pt-6 border-t border-cream-dark flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
               <p className="font-serif font-bold text-forest text-base">Explore Ayurvedic Dant Manjan</p>
-              <p className="text-xs text-slate-500">From JEEVAN SHAILI PVT. LTD., Banda, Uttar Pradesh</p>
+              <p className="text-xs text-slate-500">From Jeevan Shaili Ayurveda, Banda, Uttar Pradesh</p>
             </div>
             <Link
               to="/shop"

@@ -55,7 +55,7 @@ export const AdminDashboard: React.FC = () => {
             Store Performance Overview
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            JEEVAN SHAILI Ayurvedic Dant Manjan • Banda, UP Operations
+            Jeevan Shaili Ayurveda Dant Manjan • Banda, UP Operations
           </p>
         </div>
 

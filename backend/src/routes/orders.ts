@@ -36,7 +36,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     // Check COD configuration if COD chosen
     if (paymentMethod === 'cod') {
       const codSetting = await WebsiteSettings.findOne({ key: 'codEnabled' });
-      if (codSetting && codSetting.value === false) {
+      if (!codSetting || codSetting.value !== true) {
         res.status(400).json({ success: false, message: 'Cash on Delivery is currently disabled by store admin' });
         return;
       }
@@ -54,6 +54,13 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
       }
 
       const reqQuantity = Number(item.quantity) || 1;
+      if (product.price <= 0) {
+        res.status(409).json({
+          success: false,
+          message: `Pricing has not been configured for "${product.name}". Please contact the store before ordering.`
+        });
+        return;
+      }
       if (product.stock < reqQuantity) {
         res.status(400).json({
           success: false,
@@ -72,7 +79,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
         price: product.price,
         salePrice: product.salePrice,
         quantity: reqQuantity,
-        volume: product.volume || '100ml'
+        volume: product.volume || '100 g'
       });
     }
 
@@ -101,11 +108,20 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     }
 
     // Shipping calculations
-    const shippingSetting = await WebsiteSettings.findOne({ key: 'shippingCharge' });
-    const standardShipping = shippingSetting ? Number(shippingSetting.value) : 49;
-
-    const freeShippingSetting = await WebsiteSettings.findOne({ key: 'freeShippingMinimum' });
-    const freeShippingMin = freeShippingSetting ? Number(freeShippingSetting.value) : 499;
+    const [shippingSetting, freeShippingSetting] = await Promise.all([
+      WebsiteSettings.findOne({ key: 'shippingCharge' }),
+      WebsiteSettings.findOne({ key: 'freeShippingMinimum' })
+    ]);
+    if (!shippingSetting || !freeShippingSetting) {
+      res.status(503).json({ success: false, message: 'Shipping settings have not been configured by the store.' });
+      return;
+    }
+    const standardShipping = Number(shippingSetting.value);
+    const freeShippingMin = Number(freeShippingSetting.value);
+    if (!Number.isFinite(standardShipping) || standardShipping < 0 || !Number.isFinite(freeShippingMin) || freeShippingMin < 0) {
+      res.status(503).json({ success: false, message: 'Store shipping settings are invalid. Please contact the store.' });
+      return;
+    }
 
     const finalShippingCharge = subtotal >= freeShippingMin ? 0 : standardShipping;
     const total = Math.max(0, subtotal - couponDiscount + finalShippingCharge);
@@ -114,34 +130,31 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     // Create Razorpay Order if Razorpay selected
     let razorpayOrderId: string | undefined = undefined;
     if (paymentMethod === 'razorpay') {
-      const keyId = process.env.RAZORPAY_KEY_ID;
-      const keySecret = process.env.RAZORPAY_KEY_SECRET;
+      const keyId = process.env.RAZORPAY_KEY_ID?.trim();
+      const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
 
-      if (keyId && keySecret && keyId !== 'placeholder_key' && !keyId.includes('placeholder')) {
-        try {
-          const razorpay = new Razorpay({
-            key_id: keyId,
-            key_secret: keySecret
-          });
-          const rpOrder = await razorpay.orders.create({
-            amount: Math.round(total * 100), // paise
-            currency: 'INR',
-            receipt: orderId,
-            notes: {
-              orderId,
-              customerName: customer.name,
-              customerMobile: customer.mobile
-            }
-          });
-          razorpayOrderId = rpOrder.id;
-        } catch (rpErr: any) {
-          console.error('Razorpay order creation error:', rpErr);
-          res.status(500).json({ success: false, message: 'Payment gateway initialization failed. Please try Cash on Delivery or contact support.' });
-          return;
-        }
-      } else {
-        // Mock / Sandbox Razorpay order ID for seamless testing before live keys are inserted
-        razorpayOrderId = `order_sim_${Date.now()}`;
+      if (!keyId || !keySecret || keyId.includes('placeholder') || keySecret.includes('placeholder')) {
+        res.status(503).json({ success: false, message: 'Online payments are not configured. Please contact the store.' });
+        return;
+      }
+
+      try {
+        const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
+        const rpOrder = await razorpay.orders.create({
+          amount: Math.round(total * 100),
+          currency: 'INR',
+          receipt: orderId,
+          notes: {
+            orderId,
+            customerName: customer.name,
+            customerMobile: customer.mobile
+          }
+        });
+        razorpayOrderId = rpOrder.id;
+      } catch (rpErr: any) {
+        console.error('Razorpay order creation error:', rpErr);
+        res.status(500).json({ success: false, message: 'Payment gateway initialization failed. Please contact support.' });
+        return;
       }
     }
 
@@ -182,7 +195,6 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
           note: paymentMethod === 'cod' ? 'Order placed via Cash on Delivery' : 'Order placed, awaiting Razorpay payment'
         }
       ],
-      estimatedDelivery: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000) // default 5 days
     });
 
     // Deduct stock for placed order
@@ -206,7 +218,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
         total: order.pricing.total,
         paymentMethod: order.paymentMethod,
         razorpayOrderId: order.razorpayOrderId,
-        razorpayKeyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_placeholder'
+        razorpayKeyId: process.env.RAZORPAY_KEY_ID
       }
     });
   } catch (error: any) {

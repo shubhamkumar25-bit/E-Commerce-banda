@@ -39,9 +39,9 @@ export const AdminLogin: React.FC = () => {
         {/* Header */}
         <div className="text-center space-y-2">
           <div className="w-16 h-16 rounded-2xl bg-forest/10 mx-auto flex items-center justify-center">
-            <img src="/jeevan-shaili-logo.png" alt="JEEVAN SHAILI" className="w-10 h-10 object-contain" />
+            <img src="/jeevan-shaili-logo.png" alt="Jeevan Shaili Ayurveda logo" className="w-10 h-10 object-contain" />
           </div>
-          <h1 className="font-serif text-2xl font-bold text-forest">JEEVAN SHAILI Admin Portal</h1>
+          <h1 className="font-serif text-2xl font-bold text-forest">Jeevan Shaili Ayurveda Admin Portal</h1>
           <p className="text-xs text-slate-500">Secure store &amp; order management console</p>
         </div>
 

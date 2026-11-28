@@ -29,13 +29,13 @@ export const AdminProducts: React.FC = () => {
     category: '',
     price: '',
     salePrice: '',
-    volume: 'Tooth powder',
-    stock: '100',
+    volume: '100 g',
+    stock: '0',
     shortDescription: '',
     description: '',
     howToUse: 'Use according to the instructions on the product packaging.',
     storage: '',
-    manufacturingInfo: 'JEEVAN SHAILI PVT. LTD., Bangalipura, Banda, Uttar Pradesh, India.',
+    manufacturingInfo: '',
     expiryInfo: '',
     isFeatured: false,
     isBestSeller: false,
@@ -63,13 +63,13 @@ export const AdminProducts: React.FC = () => {
       category: categories[0]?._id || '',
       price: '',
       salePrice: '',
-      volume: 'Tooth powder',
-      stock: '100',
+      volume: '100 g',
+      stock: '0',
       shortDescription: '',
       description: '',
       howToUse: 'Use according to the instructions on the product packaging.',
       storage: '',
-      manufacturingInfo: 'JEEVAN SHAILI PVT. LTD., Bangalipura, Banda, Uttar Pradesh, India.',
+      manufacturingInfo: '',
       expiryInfo: '',
       isFeatured: false,
       isBestSeller: false,
@@ -87,7 +87,7 @@ export const AdminProducts: React.FC = () => {
       category: catId || categories[0]?._id || '',
       price: String(p.price),
       salePrice: p.salePrice ? String(p.salePrice) : '',
-      volume: p.volume || '100ml',
+      volume: p.volume || '100 g',
       stock: String(p.stock),
       shortDescription: p.shortDescription || '',
       description: p.description || '',
@@ -158,7 +158,7 @@ export const AdminProducts: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-2xl font-bold text-forest">Product Management</h1>
-          <p className="text-xs text-slate-500">Manage JEEVAN SHAILI Ayurvedic Dant Manjan products</p>
+          <p className="text-xs text-slate-500">Manage Jeevan Shaili Ayurveda Dant Manjan products</p>
         </div>
 
         <button
@@ -216,7 +216,9 @@ export const AdminProducts: React.FC = () => {
                     </div>
                   </td>
                   <td className="py-4 px-6">
-                    <span className="font-extrabold text-forest">₹{prod.salePrice || prod.price}</span>
+                    <span className="font-extrabold text-forest">
+                      {prod.price > 0 ? `₹${prod.salePrice || prod.price}` : 'Not configured'}
+                    </span>
                     {prod.salePrice && (
                       <span className="ml-1.5 text-[11px] text-slate-400 line-through">₹{prod.price}</span>
                     )}
@@ -314,7 +316,7 @@ export const AdminProducts: React.FC = () => {
                     type="text"
                     value={formData.volume}
                     onChange={(e) => setFormData({ ...formData, volume: e.target.value })}
-                    placeholder="e.g. 100ml"
+                    placeholder="e.g. 100 g"
                     className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold"
                   />
                 </div>
@@ -326,7 +328,7 @@ export const AdminProducts: React.FC = () => {
                     required
                     value={formData.price}
                     onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                    placeholder="e.g. 299"
+                    placeholder="Enter confirmed selling price"
                     className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold"
                   />
                 </div>
@@ -337,7 +339,7 @@ export const AdminProducts: React.FC = () => {
                     type="number"
                     value={formData.salePrice}
                     onChange={(e) => setFormData({ ...formData, salePrice: e.target.value })}
-                    placeholder="e.g. 249"
+                    placeholder="Optional confirmed sale price"
                     className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold"
                   />
                 </div>
@@ -349,7 +351,7 @@ export const AdminProducts: React.FC = () => {
                     required
                     value={formData.stock}
                     onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
-                    placeholder="e.g. 150"
+                    placeholder="Enter confirmed inventory count"
                     className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold font-bold"
                   />
                 </div>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Phone, Mail, Instagram, Facebook, Youtube, ShieldCheck } from 'lucide-react';
+import { MapPin, Phone, Mail, Facebook, Instagram, Youtube, ShieldCheck } from 'lucide-react';
 import { SITE } from '../../config/site';
 
 export const Footer: React.FC = () => {
@@ -14,10 +14,10 @@ export const Footer: React.FC = () => {
           {/* Column 1: Brand Info */}
           <div className="space-y-4">
             <Link to="/" className="flex items-center gap-3">
-              <img src="/jeevan-shaili-logo.png" alt="JEEVAN SHAILI Logo" className="w-12 h-12 object-contain" />
+              <img src="/jeevan-shaili-logo.png" alt="Jeevan Shaili Ayurveda logo" className="w-12 h-12 object-contain" />
               <div>
-                <span className="font-serif text-2xl font-bold tracking-wider text-white">
-                  JEEVAN SHAILI
+                <span className="font-serif text-xl font-bold tracking-wide text-white">
+                  Jeevan Shaili Ayurveda
                 </span>
                 <p className="text-[10px] font-semibold tracking-widest text-gold uppercase">
                   Ayurvedic Oral Care
@@ -32,33 +32,30 @@ export const Footer: React.FC = () => {
             {/* Social Media Links */}
             <div className="pt-2">
               <h5 className="text-xs uppercase tracking-wider text-gold font-bold mb-3">Connect With Us</h5>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-col gap-2">
                 <a
-                  href="#"
+                  href={SITE.socialLinks.facebook}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-9 h-9 rounded-full bg-forest flex items-center justify-center text-cream hover:bg-gold hover:text-forest transition"
-                  aria-label="Instagram"
+                  className="inline-flex items-center gap-2 text-sm text-cream/85 transition hover:text-gold"
                 >
-                  <Instagram className="w-4 h-4" />
+                  <Facebook className="w-4 h-4" /> Follow on Facebook
                 </a>
                 <a
-                  href="#"
+                  href={SITE.socialLinks.instagram}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-9 h-9 rounded-full bg-forest flex items-center justify-center text-cream hover:bg-gold hover:text-forest transition"
-                  aria-label="Facebook"
+                  className="inline-flex items-center gap-2 text-sm text-cream/85 transition hover:text-gold"
                 >
-                  <Facebook className="w-4 h-4" />
+                  <Instagram className="w-4 h-4" /> Follow on Instagram
                 </a>
                 <a
-                  href="#"
+                  href={SITE.socialLinks.youtube}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-9 h-9 rounded-full bg-forest flex items-center justify-center text-cream hover:bg-gold hover:text-forest transition"
-                  aria-label="YouTube"
+                  className="inline-flex items-center gap-2 text-sm text-cream/85 transition hover:text-gold"
                 >
-                  <Youtube className="w-4 h-4" />
+                  <Youtube className="w-4 h-4" /> Subscribe on YouTube
                 </a>
               </div>
             </div>
@@ -83,6 +80,11 @@ export const Footer: React.FC = () => {
               <li>
                 <Link to="/shop?category=ayurvedic-oral-care" className="hover:text-gold transition flex items-center gap-2">
                 <span>›</span> Ayurvedic Dant Manjan
+                </Link>
+              </li>
+              <li>
+                <Link to="/ingredients" className="hover:text-gold transition flex items-center gap-2">
+                  <span>›</span> Ingredients
                 </Link>
               </li>
               <li>
@@ -184,7 +186,7 @@ export const Footer: React.FC = () => {
               <div className="pt-2">
                 <div className="inline-flex items-center gap-2 bg-forest/80 px-3 py-1.5 rounded-full text-xs text-cream/90 border border-gold/30">
                   <ShieldCheck className="w-4 h-4 text-gold" />
-                  <span>100% Genuine Ayurvedic Care</span>
+                  <span>Traditional herbal oral care</span>
                 </div>
               </div>
             </div>

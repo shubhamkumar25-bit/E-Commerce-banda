@@ -35,6 +35,8 @@ cp backend/.env.example backend/.env
 
 Then replace `MONGODB_URI` with your MongoDB Atlas connection string. Also set a strong `JWT_SECRET`, `ADMIN_PASSWORD`, and live Razorpay credentials for production. `backend/.env` is ignored by Git and must never be committed.
 
+Before accepting orders, configure the product's verified price and inventory in the admin panel and save the store's shipping fee and free-shipping threshold. Cash on Delivery is disabled until explicitly enabled in settings; online payment orders require valid Razorpay credentials. The initial product is intentionally unavailable for purchase until these values are configured.
+
 ## Supplied product image
 
 The original product photograph is stored at `frontend/public/images/products/jeevan-shaili-dant-manjan.jpg` and is used by the homepage, catalog, product gallery, cart fallback, and admin product form.

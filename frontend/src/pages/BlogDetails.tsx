@@ -109,8 +109,8 @@ export const BlogDetails: React.FC = () => {
       {/* CTA Box */}
       <div className="bg-gradient-to-r from-forest to-forest-dark text-cream p-8 rounded-3xl shadow-luxury flex flex-col sm:flex-row items-center justify-between gap-6">
         <div className="space-y-1 text-center sm:text-left">
-          <h3 className="font-serif text-xl font-bold text-white">Explore JEEVAN SHAILI Ayurvedic Oral Care</h3>
-          <p className="text-xs text-cream/80">Gentle on enamel, powerful on oral bacteria. Formulated in Banda, UP.</p>
+          <h3 className="font-serif text-xl font-bold text-white">Explore Jeevan Shaili Ayurveda Oral Care</h3>
+          <p className="text-xs text-cream/80">Traditional Ayurvedic-inspired oral care. Refer to the product packaging for confirmed information.</p>
         </div>
         <Link
           to="/shop"

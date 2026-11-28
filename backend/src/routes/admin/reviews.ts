@@ -7,10 +7,13 @@ const router = Router();
 router.get('/', async (req: Request, res: Response): Promise<void> => {
   try {
     const { status } = req.query;
-    const query: any = {};
+    const query: Record<string, boolean> = {};
 
     if (status === 'pending') query.isApproved = false;
-    if (status === 'approved') query.isApproved = true;
+    if (status === 'approved') {
+      query.isApproved = true;
+      query.isVerifiedPurchase = true;
+    }
 
     const reviews = await Review.find(query)
       .populate('product', 'name slug images')

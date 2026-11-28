@@ -61,7 +61,7 @@ export const Shop: React.FC = () => {
         <div className="relative z-10 space-y-3 max-w-2xl">
           <span className="text-xs font-bold uppercase tracking-widest text-gold">Ayurvedic Oral Formulations</span>
           <h1 className="font-serif text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
-            Shop JEEVAN SHAILI Collection
+            Shop Jeevan Shaili Ayurveda Collection
           </h1>
           <p className="text-cream/80 text-sm sm:text-base leading-relaxed">
             Discover Jeevan Shaili Ayurvedic Dant Manjan, inspired by traditional Ayurvedic oral care practices.
@@ -171,26 +171,23 @@ export const Shop: React.FC = () => {
 
             {/* Price Filter */}
             <div>
-              <label className="block text-xs font-bold text-forest uppercase tracking-wider mb-2">Max Price</label>
+              <label className="block text-xs font-bold text-forest uppercase tracking-wider mb-2">Maximum price (₹)</label>
               <div className="flex items-center gap-3">
                 <input
-                  type="range"
-                  min="200"
-                  max="1200"
-                  step="50"
-                  value={maxPrice || '1200'}
+                  type="number"
+                  min="0"
+                  value={maxPrice}
                   onChange={(e) => updateFilter('maxPrice', e.target.value)}
-                  className="w-full accent-forest cursor-pointer"
+                  placeholder="No limit"
+                  className="w-full rounded-xl border border-cream-dark bg-cream-light px-3 py-2 text-xs font-bold text-forest focus:outline-none focus:border-gold"
                 />
-                <span className="text-xs font-bold text-forest shrink-0">₹{maxPrice || '1200'}</span>
               </div>
             </div>
 
-            {/* Quality Promise Card */}
             <div className="p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 text-xs text-emerald-900 space-y-1.5">
-              <p className="font-bold">🌿 100% Liquid Guarantee</p>
+              <p className="font-bold">Product information</p>
               <p className="text-[11px] leading-relaxed text-emerald-800">
-                All products strictly adhere to zero enamel-abrasion liquid standards formulated in Banda, UP.
+                Product details and prices are shown as configured by the store. Read the packaging for confirmed directions and information.
               </p>
             </div>
           </div>

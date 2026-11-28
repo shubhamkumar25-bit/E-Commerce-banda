@@ -45,16 +45,16 @@ const productSchema = new Schema<IProduct>({
   images: [{ type: String }],
   price: { type: Number, required: true, min: 0 },
   salePrice: { type: Number, min: 0 },
-  volume: { type: String, default: '100ml' },
+  volume: { type: String, default: '100 g' },
   ingredients: [{
     name: { type: String, required: true },
     description: { type: String, default: '' },
     image: { type: String, default: '' }
   }],
-  howToUse: { type: String, default: 'Take 5-10 drops in your mouth, swish gently around gums and teeth for 2-3 minutes, rinse thoroughly with fresh water.' },
-  storage: { type: String, default: 'Store in a cool, dry place away from direct sunlight. Keep cap tightly closed.' },
-  manufacturingInfo: { type: String, default: 'Formulated in Banda, Uttar Pradesh, India under authentic Ayurvedic traditions.' },
-  expiryInfo: { type: String, default: 'Best before 24 months from manufacturing date.' },
+  howToUse: { type: String, default: '' },
+  storage: { type: String, default: '' },
+  manufacturingInfo: { type: String, default: '' },
+  expiryInfo: { type: String, default: '' },
   stock: { type: Number, required: true, default: 50, min: 0 },
   sku: { type: String, default: '' },
   isFeatured: { type: Boolean, default: false },
@@ -63,7 +63,7 @@ const productSchema = new Schema<IProduct>({
   tags: [{ type: String }],
   metaTitle: { type: String, default: '' },
   metaDescription: { type: String, default: '' },
-  averageRating: { type: Number, default: 5 },
+  averageRating: { type: Number, default: 0 },
   totalReviews: { type: Number, default: 0 },
   totalSold: { type: Number, default: 0 }
 }, { timestamps: true });

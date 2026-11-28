@@ -35,7 +35,7 @@ export const OrderSuccess: React.FC = () => {
           Order Confirmed
         </span>
         <h1 className="font-serif text-3xl sm:text-4xl font-extrabold text-forest">
-          Thank You for Choosing JEEVAN SHAILI!
+          Thank You for Choosing Jeevan Shaili Ayurveda!
         </h1>
         <p className="text-slate-600 text-sm max-w-lg mx-auto leading-relaxed">
           Your order for Jeevan Shaili Ayurvedic Dant Manjan has been registered with our Banda, UP team.

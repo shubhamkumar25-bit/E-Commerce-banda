@@ -41,6 +41,14 @@ const send = async (path: string, init: RequestInit) => readResponse(await fetch
 const query = (params?: Record<string, string>) => params ? `?${new URLSearchParams(params).toString()}` : '';
 
 export const api = {
+  async registerCustomer(payload: { name: string; email: string; mobile: string; password: string }) {
+    const data = await send('/auth/register', { method: 'POST', headers: getHeaders(), body: JSON.stringify(payload) });
+    return data.data;
+  },
+  async customerLogin(credentials: { email: string; password: string }) {
+    const data = await send('/auth/login', { method: 'POST', headers: getHeaders(), body: JSON.stringify(credentials) });
+    return data.data;
+  },
   async getProducts(params?: Record<string, string>) {
     const data = await get(`/products${query(params)}`);
     return data.data;
@@ -99,6 +107,10 @@ export const api = {
     const data = await get(`/reviews/${encodeURIComponent(productId)}`);
     return data.data;
   },
+  async getStoreSettings() {
+    const data = await get('/store/settings');
+    return data.data as { shippingCharge: number; freeShippingMinimum: number; codEnabled: boolean };
+  },
   async submitReview(payload: unknown) {
     return send('/reviews', { method: 'POST', headers: getHeaders(), body: JSON.stringify(payload) });
   },
@@ -121,6 +133,16 @@ export const api = {
   async getAdminCustomers(params?: Record<string, string>) {
     const data = await get(`/admin/customers${query(params)}`);
     return data.data;
+  },
+  async getAdminReviews(params?: Record<string, string>) {
+    const data = await get(`/admin/reviews${query(params)}`);
+    return data.data;
+  },
+  async approveReview(id: string) {
+    return send(`/reviews/${encodeURIComponent(id)}/approve`, { method: 'PATCH', headers: getHeaders() });
+  },
+  async deleteReview(id: string) {
+    return send(`/reviews/${encodeURIComponent(id)}`, { method: 'DELETE', headers: getHeaders() });
   },
   async getAdminCoupons() {
     const data = await get('/admin/coupons');

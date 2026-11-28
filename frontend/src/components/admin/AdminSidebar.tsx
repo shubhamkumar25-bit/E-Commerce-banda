@@ -42,9 +42,9 @@ export const AdminSidebar: React.FC = () => {
       {/* Brand Header */}
       <div className="p-6 border-b border-cream/10 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <img src="/jeevan-shaili-logo.png" alt="JEEVAN SHAILI Emblem" className="w-9 h-9 object-contain" />
+          <img src="/jeevan-shaili-logo.png" alt="Jeevan Shaili Ayurveda emblem" className="w-9 h-9 object-contain" />
           <div>
-            <h2 className="font-serif font-bold text-white tracking-wider text-base">JEEVAN SHAILI</h2>
+            <h2 className="font-serif font-bold text-white tracking-wide text-sm">Jeevan Shaili Ayurveda</h2>
             <p className="text-[10px] text-gold uppercase tracking-widest font-semibold">Admin CMS</p>
           </div>
         </div>

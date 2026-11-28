@@ -13,6 +13,8 @@ export const Cart: React.FC = () => {
     subtotal,
     shippingCharge,
     freeShippingThreshold,
+    shippingSettingsReady,
+    shippingSettingsError,
     appliedCoupon,
     couponDiscount,
     total,
@@ -41,7 +43,9 @@ export const Cart: React.FC = () => {
   };
 
   const amountNeededForFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
-  const freeShippingProgress = Math.min(100, (subtotal / freeShippingThreshold) * 100);
+  const freeShippingProgress = shippingSettingsReady && freeShippingThreshold > 0
+    ? Math.min(100, (subtotal / freeShippingThreshold) * 100)
+    : 0;
 
   if (items.length === 0) {
     return (
@@ -73,23 +77,25 @@ export const Cart: React.FC = () => {
         <p className="text-slate-500 text-xs mt-1">Review your Ayurvedic oral care selection</p>
       </div>
 
-      {/* Free Shipping Progress Notification */}
-      <div className="bg-cream p-4 rounded-2xl border border-cream-dark">
+      <div className={`p-4 rounded-2xl border ${shippingSettingsReady ? 'bg-cream border-cream-dark' : 'bg-amber-50 border-amber-200 text-amber-900'}`} role={shippingSettingsReady ? undefined : 'status'}>
         <div className="flex items-center justify-between text-xs font-bold text-forest mb-2">
           <span className="flex items-center gap-1.5">
             <Truck className="w-4 h-4 text-gold" />
-            {amountNeededForFreeShipping > 0
+            {shippingSettingsReady
+              ? amountNeededForFreeShipping > 0
               ? `Add ₹${amountNeededForFreeShipping} more to qualify for FREE Shipping!`
-              : '🎉 You have unlocked FREE Shipping on this order!'}
+              : '🎉 You have unlocked FREE Shipping on this order!'
+              : 'Shipping costs are unavailable until the store configures its shipping settings.'}
           </span>
-          <span>{Math.round(freeShippingProgress)}%</span>
+          {shippingSettingsReady && <span>{Math.round(freeShippingProgress)}%</span>}
         </div>
-        <div className="w-full bg-cream-dark h-2 rounded-full overflow-hidden">
-          <div
-            className="bg-forest h-full transition-all duration-500 rounded-full"
-            style={{ width: `${freeShippingProgress}%` }}
-          />
-        </div>
+        {shippingSettingsReady ? (
+          <div className="w-full bg-cream-dark h-2 rounded-full overflow-hidden">
+            <div className="bg-forest h-full transition-all duration-500 rounded-full" style={{ width: `${freeShippingProgress}%` }} />
+          </div>
+        ) : shippingSettingsError ? (
+          <p className="text-xs">{shippingSettingsError}</p>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -161,7 +167,7 @@ export const Cart: React.FC = () => {
             <Link to="/shop" className="text-forest font-bold hover:underline flex items-center gap-1">
               ← Continue Shopping
             </Link>
-            <span className="text-slate-400">Prices inclusive of GST</span>
+            <span className="text-slate-400">Taxes and charges are shown at checkout.</span>
           </div>
         </div>
 
@@ -189,7 +195,9 @@ export const Cart: React.FC = () => {
               <div className="flex justify-between">
                 <span>Shipping Charges</span>
                 <span className="font-bold text-slate-800">
-                  {shippingCharge === 0 ? <span className="text-emerald-700 font-bold">FREE</span> : `₹${shippingCharge}`}
+                  {shippingSettingsReady
+                    ? shippingCharge === 0 ? <span className="text-emerald-700 font-bold">FREE</span> : `₹${shippingCharge}`
+                    : 'Not configured'}
                 </span>
               </div>
 

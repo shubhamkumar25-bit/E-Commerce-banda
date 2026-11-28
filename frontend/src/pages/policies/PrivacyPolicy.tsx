@@ -19,7 +19,7 @@ export const PrivacyPolicy: React.FC = () => {
 
         <h2 className="font-serif font-bold text-lg text-forest">3. Payment Security</h2>
         <p>
-          We do NOT store your credit card numbers, debit card details, or UPI PINs on our servers. All online transactions are processed through Razorpay's secure, RBI-compliant payment gateway.
+          We do not store card numbers, card security codes or UPI PINs on our servers. Online payments are processed through the configured Razorpay checkout service.
         </p>
 
         <h2 className="font-serif font-bold text-lg text-forest">4. Contact Information</h2>

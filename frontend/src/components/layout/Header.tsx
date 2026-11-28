@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, MapPin, Menu, Phone, Search, ShoppingBag, Shield, X } from 'lucide-react';
+import { ChevronDown, MapPin, Menu, Phone, Search, ShoppingBag, Shield, UserRound, X } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { SITE } from '../../config/site';
@@ -8,8 +8,8 @@ import { api } from '../../services/api';
 import { Category } from '../../types';
 
 const labels = {
-  en: { home: 'Home', shop: 'Shop All', categories: 'Categories', story: 'Our Story', about: 'About Us', blog: 'Ayurveda Blog', track: 'Track Order', contact: 'Contact', search: 'Search', cart: 'Cart', loading: 'Loading categories…', unavailable: 'Categories unavailable' },
-  hi: { home: 'होम', shop: 'सभी उत्पाद', categories: 'श्रेणियाँ', story: 'हमारी कहानी', about: 'हमारे बारे में', blog: 'आयुर्वेद ब्लॉग', track: 'ऑर्डर ट्रैक करें', contact: 'संपर्क करें', search: 'खोजें', cart: 'कार्ट', loading: 'श्रेणियाँ लोड हो रही हैं…', unavailable: 'श्रेणियाँ उपलब्ध नहीं हैं' }
+  en: { home: 'Home', shop: 'Shop All', categories: 'Categories', story: 'Our Story', about: 'About Us', ingredients: 'Ingredients', blog: 'Ayurveda Blog', track: 'Track Order', contact: 'Contact', search: 'Search', cart: 'Cart', loading: 'Loading categories…', unavailable: 'Categories unavailable' },
+  hi: { home: 'होम', shop: 'सभी उत्पाद', categories: 'श्रेणियाँ', story: 'हमारी कहानी', about: 'हमारे बारे में', ingredients: 'सामग्री', blog: 'आयुर्वेद ब्लॉग', track: 'ऑर्डर ट्रैक करें', contact: 'संपर्क करें', search: 'खोजें', cart: 'कार्ट', loading: 'श्रेणियाँ लोड हो रही हैं…', unavailable: 'श्रेणियाँ उपलब्ध नहीं हैं' }
 } as const;
 
 export const Header: React.FC = () => {
@@ -53,6 +53,7 @@ export const Header: React.FC = () => {
     { key: 'shop', path: '/shop' },
     { key: 'story', path: '/our-story' },
     { key: 'about', path: '/about-us' },
+    { key: 'ingredients', path: '/ingredients' },
     { key: 'blog', path: '/blog' },
     { key: 'track', path: '/track-order' },
     { key: 'contact', path: '/contact' }
@@ -116,8 +117,11 @@ export const Header: React.FC = () => {
           </button>
 
           <Link to="/" className="flex shrink-0 items-center gap-2.5" onClick={() => setMobileMenuOpen(false)}>
-            <img src="/jeevan-shaili-logo.png" alt="JEEVAN SHAILI logo" className="h-10 w-10 object-contain sm:h-12 sm:w-12" />
-            <span className="whitespace-nowrap font-serif text-[clamp(1rem,2vw,1.55rem)] font-bold tracking-[0.12em] text-forest">JEEVAN SHAILI</span>
+            <img src="/jeevan-shaili-logo.png" alt="Jeevan Shaili Ayurveda logo" className="h-10 w-10 object-contain sm:h-12 sm:w-12" />
+            <span className="font-serif text-[clamp(0.78rem,1.8vw,1.45rem)] font-bold leading-tight tracking-[0.04em] text-forest">
+              <span className="sm:hidden">Jeevan Shaili<br />Ayurveda</span>
+              <span className="hidden whitespace-nowrap sm:inline">Jeevan Shaili Ayurveda</span>
+            </span>
             <span className="hidden whitespace-nowrap text-[9px] font-semibold tracking-[0.18em] text-gold xl:block">AYURVEDIC PRODUCTS</span>
           </Link>
 
@@ -145,6 +149,9 @@ export const Header: React.FC = () => {
             <button type="button" onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')} className="rounded-full border border-cream-dark px-2.5 py-1.5 text-[11px] font-bold text-forest" aria-label="Change language">
               {language === 'en' ? 'हिंदी' : 'EN'}
             </button>
+            <Link to="/account" className="hidden rounded-full p-2.5 text-slate-700 hover:bg-cream hover:text-forest sm:inline-flex" aria-label="Customer account">
+              <UserRound className="h-5 w-5" />
+            </Link>
             <Link to="/cart" className="relative rounded-full bg-forest p-2.5 text-white hover:bg-forest-dark" aria-label={text.cart}>
               <ShoppingBag className="h-5 w-5 text-gold" />
               <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-extrabold text-forest-dark">{totalItems}</span>
@@ -170,6 +177,7 @@ export const Header: React.FC = () => {
             <button type="button" onClick={() => setCategoriesOpen((open) => !open)} className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-cream">{text.categories}<ChevronDown className={`h-4 w-4 ${categoriesOpen ? 'rotate-180' : ''}`} /></button>
             {categoriesOpen && categoryMenu(true)}
             {navLinks.slice(2).map((link) => <Link key={link.key} to={link.path} onClick={() => setMobileMenuOpen(false)} className="block rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-cream">{text[link.key]}</Link>)}
+            <Link to="/account" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-cream"><UserRound className="h-4 w-4" />Customer account</Link>
           </div>
         </div>
       )}

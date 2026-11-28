@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { Review } from '../models/Review';
 import { Product } from '../models/Product';
+import { Order } from '../models/Order';
 import { adminAuth } from '../middleware/auth';
 
 const router = Router();
@@ -10,7 +11,8 @@ router.get('/:productId', async (req: Request, res: Response): Promise<void> => 
   try {
     const reviews = await Review.find({
       product: req.params.productId,
-      isApproved: true
+      isApproved: true,
+      isVerifiedPurchase: true
     }).sort({ createdAt: -1 });
 
     res.json({ success: true, data: reviews });
@@ -22,22 +24,34 @@ router.get('/:productId', async (req: Request, res: Response): Promise<void> => 
 // POST /api/reviews — Customer submit review
 router.post('/', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { productId, customerName, customerMobile, rating, title, comment } = req.body;
+    const { productId, customerName, customerMobile, orderId, rating, title, comment } = req.body;
 
-    if (!productId || !customerName || !rating || !comment) {
-      res.status(400).json({ success: false, message: 'Please provide all required review fields' });
+    if (!productId || !customerName || !customerMobile || !orderId || !rating || !comment) {
+      res.status(400).json({ success: false, message: 'Product, customer, delivered order, rating and comment are required' });
+      return;
+    }
+
+    const verifiedOrder = await Order.findOne({
+      orderId: String(orderId).trim(),
+      'customer.mobile': String(customerMobile).trim(),
+      orderStatus: 'delivered',
+      'items.product': productId
+    });
+    if (!verifiedOrder) {
+      res.status(403).json({ success: false, message: 'A delivered order for this product and phone number is required to submit a verified review' });
       return;
     }
 
     const review = await Review.create({
       product: productId,
+      order: verifiedOrder._id,
       customerName: customerName.trim(),
-      customerMobile: customerMobile ? customerMobile.trim() : undefined,
+      customerMobile: customerMobile.trim(),
       rating: Number(rating),
       title: title?.trim(),
       comment: comment.trim(),
       isApproved: false, // Moderated by default
-      isVerifiedPurchase: false
+      isVerifiedPurchase: true
     });
 
     res.status(201).json({
@@ -53,19 +67,20 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
 // PATCH /api/reviews/:id/approve (Admin)
 router.patch('/:id/approve', adminAuth, async (req: Request, res: Response): Promise<void> => {
   try {
-    const review = await Review.findByIdAndUpdate(
-      req.params.id,
-      { isApproved: true },
-      { new: true }
-    );
-
+    const review = await Review.findById(req.params.id);
     if (!review) {
       res.status(404).json({ success: false, message: 'Review not found' });
       return;
     }
+    if (!review.isVerifiedPurchase) {
+      res.status(403).json({ success: false, message: 'Only verified-purchase reviews can be approved' });
+      return;
+    }
+    review.isApproved = true;
+    await review.save();
 
     // Recalculate product rating
-    const approvedReviews = await Review.find({ product: review.product, isApproved: true });
+    const approvedReviews = await Review.find({ product: review.product, isApproved: true, isVerifiedPurchase: true });
     const avg = approvedReviews.reduce((sum, r) => sum + r.rating, 0) / approvedReviews.length;
 
     await Product.findByIdAndUpdate(review.product, {
@@ -89,10 +104,10 @@ router.delete('/:id', adminAuth, async (req: Request, res: Response): Promise<vo
     }
 
     // Recalculate product rating
-    const approvedReviews = await Review.find({ product: review.product, isApproved: true });
+    const approvedReviews = await Review.find({ product: review.product, isApproved: true, isVerifiedPurchase: true });
     const avg = approvedReviews.length > 0
       ? approvedReviews.reduce((sum, r) => sum + r.rating, 0) / approvedReviews.length
-      : 5;
+      : 0;
 
     await Product.findByIdAndUpdate(review.product, {
       averageRating: Math.round(avg * 10) / 10,

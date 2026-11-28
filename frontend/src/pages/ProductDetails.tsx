@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Sparkles,
   Share2,
-  CheckCircle2,
   Clock,
   Heart
 } from 'lucide-react';
@@ -40,6 +39,8 @@ export const ProductDetails: React.FC = () => {
   const [reviewName, setReviewName] = useState('');
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
+  const [reviewOrderId, setReviewOrderId] = useState('');
+  const [reviewCustomerMobile, setReviewCustomerMobile] = useState('');
   const [reviewStatus, setReviewStatus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -91,8 +92,12 @@ export const ProductDetails: React.FC = () => {
   const discountPercent = hasDiscount
     ? Math.round(((originalPrice - product.salePrice!) / originalPrice) * 100)
     : 0;
+  const verifiedAverageRating = reviews.length
+    ? reviews.reduce((total, review) => total + review.rating, 0) / reviews.length
+    : 0;
 
-  const isOutOfStock = product.stock <= 0;
+  const isPriceConfigured = product.price > 0;
+  const isOutOfStock = product.stock <= 0 || !isPriceConfigured;
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
@@ -109,18 +114,22 @@ export const ProductDetails: React.FC = () => {
 
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reviewName.trim() || !reviewComment.trim()) return;
+    if (!reviewName.trim() || !reviewComment.trim() || !reviewOrderId.trim() || !reviewCustomerMobile.trim()) return;
 
     try {
       await api.submitReview({
         productId: product._id,
         customerName: reviewName.trim(),
+        customerMobile: reviewCustomerMobile.trim(),
+        orderId: reviewOrderId.trim(),
         rating: reviewRating,
         comment: reviewComment.trim()
       });
-      setReviewStatus('Thank you! Your verified review has been submitted for moderation.');
+      setReviewStatus('Verified purchase confirmed. Your review has been submitted for moderation.');
       setReviewName('');
       setReviewComment('');
+      setReviewOrderId('');
+      setReviewCustomerMobile('');
     } catch (err: any) {
       setReviewStatus(err.message || 'Failed to submit review');
     }
@@ -129,9 +138,36 @@ export const ProductDetails: React.FC = () => {
   const productImages = product.images?.length > 0
     ? product.images
     : ['/images/products/jeevan-shaili-dant-manjan.jpg'];
+  const productStructuredData = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    image: productImages.map(resolveImageUrl),
+    description: product.shortDescription,
+    brand: { '@type': 'Brand', name: 'Jeevan Shaili Ayurveda' },
+    category: 'Ayurvedic Oral Care',
+    weight: product.volume || '100 g',
+    ...(isPriceConfigured ? {
+      offers: {
+        '@type': 'Offer',
+        priceCurrency: 'INR',
+        price: displayPrice,
+        availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'
+      }
+    } : {}),
+    ...(reviews.length > 0 ? {
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: verifiedAverageRating,
+        reviewCount: reviews.length
+      }
+    } : {})
+  };
+  const safeStructuredData = JSON.stringify(productStructuredData).replace(/</g, '\\u003c');
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16">
+      <script type="application/ld+json">{safeStructuredData}</script>
       
       {/* Breadcrumbs */}
       <nav className="text-xs text-slate-500 flex items-center gap-2">
@@ -155,7 +191,7 @@ export const ProductDetails: React.FC = () => {
               </span>
             )}
             <span className="absolute top-4 right-4 bg-white/90 backdrop-blur-sm text-forest font-bold text-xs px-3 py-1 rounded-lg border border-cream-dark">
-              {product.volume || '100ml'}
+              {product.volume || '100 g'}
             </span>
 
             <SafeImage
@@ -201,17 +237,17 @@ export const ProductDetails: React.FC = () => {
 
           {/* Ratings & Total Reviews */}
           <div className="flex items-center gap-3">
-            <RatingStars rating={product.averageRating || 4.9} totalReviews={product.totalReviews} size="md" />
-            <span className="text-xs text-slate-400">|</span>
-            <span className="text-xs text-emerald-700 font-bold flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5" /> 100% Genuine Ayurvedic
-            </span>
+            {product.totalReviews > 0 ? (
+              <RatingStars rating={verifiedAverageRating} totalReviews={reviews.length} size="md" />
+            ) : (
+              <span className="text-xs text-slate-500">No customer reviews yet</span>
+            )}
           </div>
 
           {/* Price Block */}
           <div className="bg-cream-light p-4 rounded-2xl border border-cream-dark flex items-baseline gap-3">
             <span className="text-3xl font-extrabold text-forest">
-              ₹{displayPrice}
+              {isPriceConfigured ? `₹${displayPrice}` : 'Price to be confirmed'}
             </span>
             {hasDiscount && (
               <span className="text-base text-slate-400 line-through font-medium">
@@ -223,9 +259,6 @@ export const ProductDetails: React.FC = () => {
                 Save ₹{originalPrice - displayPrice}
               </span>
             )}
-            <span className="ml-auto text-xs text-slate-500 font-medium">
-              (Inclusive of all taxes)
-            </span>
           </div>
 
           {/* Short Description */}
@@ -241,7 +274,7 @@ export const ProductDetails: React.FC = () => {
             ) : product.stock <= 10 ? (
               <span className="text-amber-700 font-bold">Hurry! Only {product.stock} units remaining in Banda warehouse</span>
             ) : (
-              <span className="text-emerald-800">In Stock • Ships within 24 hours from Banda, UP</span>
+              <span className="text-emerald-800">In Stock</span>
             )}
           </div>
 
@@ -318,11 +351,11 @@ export const ProductDetails: React.FC = () => {
           <div className="grid grid-cols-2 gap-3 pt-2 text-xs text-slate-600">
             <div className="flex items-center gap-2 bg-white p-3 rounded-xl border border-cream-dark">
               <Truck className="w-4 h-4 text-gold shrink-0" />
-              <span>Free Delivery on ₹499+</span>
+              <span>Shipping details at checkout</span>
             </div>
             <div className="flex items-center gap-2 bg-white p-3 rounded-xl border border-cream-dark">
               <ShieldCheck className="w-4 h-4 text-gold shrink-0" />
-              <span>Cash on Delivery Available</span>
+              <span>Payment options at checkout</span>
             </div>
           </div>
 
@@ -389,19 +422,19 @@ export const ProductDetails: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
                 <div className="bg-cream-light p-4 rounded-xl border border-cream-dark">
                   <h4 className="font-bold text-forest text-xs uppercase tracking-wider mb-1">Volume / Packaging</h4>
-                  <p className="text-xs">{product.volume || '100ml'} Glass Bottle with Precision Dropper</p>
+                  <p className="text-xs">{product.volume || '100 g'} herbal tooth powder</p>
                 </div>
                 <div className="bg-cream-light p-4 rounded-xl border border-cream-dark">
                   <h4 className="font-bold text-forest text-xs uppercase tracking-wider mb-1">Manufacturing Hub</h4>
-                  <p className="text-xs">{product.manufacturingInfo || 'Banda, Uttar Pradesh, India'}</p>
+                  <p className="text-xs">{product.manufacturingInfo || 'Details to be confirmed by the brand'}</p>
                 </div>
                 <div className="bg-cream-light p-4 rounded-xl border border-cream-dark">
                   <h4 className="font-bold text-forest text-xs uppercase tracking-wider mb-1">Shelf Life / Expiry</h4>
-                  <p className="text-xs">{product.expiryInfo || 'Best before 24 months from manufacturing'}</p>
+                  <p className="text-xs">{product.expiryInfo || 'Refer to the product packaging'}</p>
                 </div>
                 <div className="bg-cream-light p-4 rounded-xl border border-cream-dark">
                   <h4 className="font-bold text-forest text-xs uppercase tracking-wider mb-1">Storage Recommendation</h4>
-                  <p className="text-xs">{product.storage || 'Store in a cool, dry place away from direct sunlight'}</p>
+                  <p className="text-xs">{product.storage || 'Refer to the product packaging'}</p>
                 </div>
               </div>
             </div>
@@ -411,44 +444,25 @@ export const ProductDetails: React.FC = () => {
           {activeTab === 'ingredients' && (
             <div className="space-y-6 max-w-4xl">
               <div>
-                <h3 className="font-serif text-xl font-bold text-forest mb-2">Active Botanical Extracts</h3>
+                <h3 className="font-serif text-xl font-bold text-forest mb-2">Brand-supplied ingredient list</h3>
                 <p className="text-xs text-slate-600">
-                  Every ingredient is selected in accordance with traditional Ayurvedic science and validated for non-abrasive oral hygiene.
+                  The names and quantities are provided by the brand. The stated quantities need confirmation against the final manufacturing formula.
                 </p>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {product.ingredients?.map((ing, i) => (
-                  <div key={i} className="p-4 bg-cream-light rounded-2xl border border-cream-dark flex items-start gap-3">
-                    <span className="w-8 h-8 rounded-full bg-forest text-gold flex items-center justify-center text-xs font-bold shrink-0">
-                      🌿
-                    </span>
-                    <div>
-                      <h4 className="font-bold text-forest text-sm">{ing.name}</h4>
-                      <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{ing.description}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <Link to="/ingredients" className="inline-flex items-center gap-2 rounded-full bg-forest px-5 py-3 text-xs font-bold text-white hover:bg-forest-dark">
+                View all 36 listed ingredients
+              </Link>
             </div>
           )}
 
           {/* TAB 3: HOW TO USE */}
           {activeTab === 'howToUse' && (
             <div className="space-y-6 max-w-4xl text-sm leading-relaxed text-slate-700">
-              <h3 className="font-serif text-xl font-bold text-forest">Recommended Application Routine</h3>
+              <h3 className="font-serif text-xl font-bold text-forest">Product use</h3>
               <div className="bg-emerald-50/70 p-5 rounded-2xl border border-emerald-200">
-                <p className="font-semibold text-emerald-900">{product.howToUse}</p>
-              </div>
-
-              <div className="space-y-3 pt-2">
-                <h4 className="font-bold text-forest text-sm uppercase tracking-wider">Morning Ayurvedic Regimen:</h4>
-                <ol className="list-decimal pl-5 space-y-2 text-xs sm:text-sm text-slate-600">
-                  <li>Cleanse tongue thoroughly with a copper scraper upon waking.</li>
-                  <li>Use according to the instructions on the product packaging.</li>
-                  <li>Gently massage teeth and gums in circular motions for 2 to 3 minutes.</li>
-                  <li>Rinse thoroughly with fresh water. Do not eat or drink for 15 minutes after use for optimal botanical absorption.</li>
-                </ol>
+                <p className="font-semibold text-emerald-900">
+                  {product.howToUse || 'Usage instructions have not been confirmed. Follow the directions printed on the product packaging and consult a qualified dental professional if you have questions.'}
+                </p>
               </div>
             </div>
           )}
@@ -461,7 +475,7 @@ export const ProductDetails: React.FC = () => {
               <div>
                 <h3 className="font-serif text-xl font-bold text-forest mb-6">Customer Reviews &amp; Ratings</h3>
                 {reviews.length === 0 ? (
-                  <p className="text-xs text-slate-500 italic">Be the first verified customer to share your thoughts!</p>
+                  <p className="text-xs text-slate-500 italic">No customer reviews have been published yet.</p>
                 ) : (
                   <div className="space-y-4">
                     {reviews.map((rev) => (
@@ -481,7 +495,30 @@ export const ProductDetails: React.FC = () => {
               {/* Submit a Review Form */}
               <div className="bg-cream p-6 rounded-2xl border border-cream-dark space-y-4">
                 <h4 className="font-serif font-bold text-base text-forest">Leave a Product Review</h4>
+                <p className="text-xs text-slate-600">Reviews require a delivered order and the phone number used for that order. Approved reviews are published only after verification.</p>
                 <form onSubmit={handleReviewSubmit} className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-bold text-forest uppercase mb-1">Order reference</label>
+                      <input
+                        type="text"
+                        value={reviewOrderId}
+                        onChange={(e) => setReviewOrderId(e.target.value)}
+                        required
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-cream-dark bg-white focus:outline-none focus:border-gold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-forest uppercase mb-1">Order phone number</label>
+                      <input
+                        type="tel"
+                        value={reviewCustomerMobile}
+                        onChange={(e) => setReviewCustomerMobile(e.target.value)}
+                        required
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-cream-dark bg-white focus:outline-none focus:border-gold"
+                      />
+                    </div>
+                  </div>
                   <div>
                     <label className="block text-xs font-bold text-forest uppercase mb-1">Your Name</label>
                     <input

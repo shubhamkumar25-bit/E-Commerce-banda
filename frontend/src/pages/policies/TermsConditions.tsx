@@ -9,7 +9,7 @@ export const TermsConditions: React.FC = () => {
       <div className="bg-white p-8 rounded-3xl border border-cream-dark text-slate-700 text-sm space-y-4 leading-relaxed">
         <h2 className="font-serif font-bold text-lg text-forest">1. Agreement to Terms</h2>
         <p>
-          By accessing or using the JEEVAN SHAILI e-commerce website, you agree to comply with and be bound by these Terms and Conditions. Our operations originate from Banda, Uttar Pradesh, India.
+          By accessing or using the Jeevan Shaili Ayurveda e-commerce website, you agree to comply with and be bound by these Terms and Conditions. Our operations originate from Banda, Uttar Pradesh, India.
         </p>
 
         <h2 className="font-serif font-bold text-lg text-forest">2. Product Information &amp; Disclaimer</h2>

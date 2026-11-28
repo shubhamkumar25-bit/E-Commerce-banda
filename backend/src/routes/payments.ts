@@ -32,39 +32,39 @@ router.post('/verify', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
-    const isPlaceholderSecret = !keySecret || keySecret === 'placeholder_secret_key' || keySecret.includes('placeholder');
-
-    if (!isPlaceholderSecret) {
-      // Real Razorpay signature verification
-      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-        res.status(400).json({ success: false, message: 'Missing Razorpay verification parameters' });
-        return;
-      }
-
-      const generatedSignature = crypto
-        .createHmac('sha256', keySecret)
-        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-        .digest('hex');
-
-      if (generatedSignature !== razorpay_signature) {
-        // Mark failed
-        await Order.findOneAndUpdate(
-          { orderId },
-          {
-            paymentStatus: 'failed',
-            $push: { statusHistory: { status: 'failed', timestamp: new Date(), note: 'Payment signature mismatch' } }
-          }
-        );
-        res.status(400).json({ success: false, message: 'Payment verification failed: Invalid signature' });
-        return;
-      }
+    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
+    if (!keySecret || keySecret.includes('placeholder')) {
+      res.status(503).json({ success: false, message: 'Payment verification is not configured.' });
+      return;
+    }
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      res.status(400).json({ success: false, message: 'Missing Razorpay verification parameters' });
+      return;
+    }
+    if (order.paymentMethod !== 'razorpay' || order.razorpayOrderId !== razorpay_order_id) {
+      res.status(400).json({ success: false, message: 'Payment order does not match this order.' });
+      return;
     }
 
-    // Signature verified or simulated in test mode
+    const expectedSignature = crypto
+      .createHmac('sha256', keySecret)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest();
+    const receivedSignature = Buffer.from(String(razorpay_signature), 'hex');
+    if (receivedSignature.length !== expectedSignature.length || !crypto.timingSafeEqual(receivedSignature, expectedSignature)) {
+      await Order.findOneAndUpdate(
+        { orderId },
+        {
+          paymentStatus: 'failed',
+          $push: { statusHistory: { status: 'failed', timestamp: new Date(), note: 'Payment signature mismatch' } }
+        }
+      );
+      res.status(400).json({ success: false, message: 'Payment verification failed: Invalid signature' });
+      return;
+    }
+
     order.paymentStatus = 'paid';
-    order.razorpayPaymentId = razorpay_payment_id || `pay_sim_${Date.now()}`;
-    if (razorpay_order_id) order.razorpayOrderId = razorpay_order_id;
+    order.razorpayPaymentId = razorpay_payment_id;
     order.orderStatus = 'confirmed';
     order.statusHistory.push({
       status: 'confirmed',
@@ -91,20 +91,23 @@ router.post('/verify', async (req: Request, res: Response): Promise<void> => {
 // POST /api/payments/webhook — Razorpay Webhook listener
 router.post('/webhook', async (req: Request, res: Response): Promise<void> => {
   try {
-    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim();
     const signature = req.headers['x-razorpay-signature'] as string;
 
-    if (webhookSecret && webhookSecret !== 'placeholder_webhook_secret' && signature) {
-      const rawBody = req.body.toString();
-      const expectedSignature = crypto
-        .createHmac('sha256', webhookSecret)
-        .update(rawBody)
-        .digest('hex');
-
-      if (expectedSignature !== signature) {
-        res.status(400).json({ success: false, message: 'Invalid webhook signature' });
-        return;
-      }
+    if (!webhookSecret || webhookSecret.includes('placeholder')) {
+      res.status(503).json({ success: false, message: 'Payment webhook is not configured.' });
+      return;
+    }
+    if (!signature) {
+      res.status(400).json({ success: false, message: 'Webhook signature is required.' });
+      return;
+    }
+    const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from(String(req.body));
+    const expectedSignature = crypto.createHmac('sha256', webhookSecret).update(rawBody).digest();
+    const receivedSignature = Buffer.from(signature, 'hex');
+    if (receivedSignature.length !== expectedSignature.length || !crypto.timingSafeEqual(receivedSignature, expectedSignature)) {
+      res.status(400).json({ success: false, message: 'Invalid webhook signature' });
+      return;
     }
 
     const payload = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;

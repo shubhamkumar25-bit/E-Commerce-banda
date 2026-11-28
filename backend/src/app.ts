@@ -18,6 +18,7 @@ import reviewRoutes from './routes/reviews';
 import contactRoutes from './routes/contact';
 import subscriberRoutes from './routes/subscribers';
 import adminRoutes from './routes/admin/index';
+import storeRoutes from './routes/store';
 import { errorHandler } from './middleware/errorHandler';
 import { isDatabaseConnected } from './config/database';
 
@@ -28,21 +29,17 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
 
-const allowedOrigins = [
-  process.env.FRONTEND_URL || 'http://localhost:5173',
-  'http://localhost:3000',
-  'http://localhost:5174',
-  'http://127.0.0.1:5173'
-];
+const allowedOrigins = new Set([
+  process.env.FRONTEND_URL,
+  ...(process.env.NODE_ENV === 'production'
+    ? []
+    : ['http://localhost:5173', 'http://localhost:3000', 'http://localhost:5174', 'http://127.0.0.1:5173'])
+].filter((origin): origin is string => Boolean(origin)));
 
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow requests with no origin (like mobile apps, curl, postman)
     if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV !== 'production') {
-      return callback(null, true);
-    }
-    return callback(null, true); // Dev flexible
+    return callback(null, allowedOrigins.has(origin));
   },
   credentials: true
 }));
@@ -77,6 +74,7 @@ app.use('/api/blogs', requireDatabase, blogRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/subscribers', subscriberRoutes);
+app.use('/api/store', storeRoutes);
 app.use('/api/admin', adminRoutes);
 
 // Health check endpoint
@@ -85,7 +83,7 @@ app.get('/api/health', (req, res) => {
   res.status(database ? 200 : 503).json({
     status: database ? 'OK' : 'DEGRADED',
     database: database ? 'connected' : 'disconnected',
-    brand: 'JEEVAN SHAILI',
+    brand: 'Jeevan Shaili Ayurveda',
     product: 'Jeevan Shaili Ayurvedic Dant Manjan',
     location: 'Bangalipura, Banda, Uttar Pradesh - 210001, India',
     timestamp: new Date().toISOString()

@@ -25,6 +25,9 @@ export const Checkout: React.FC = () => {
     items,
     subtotal,
     shippingCharge,
+    shippingSettingsReady,
+    shippingSettingsError,
+    codEnabled,
     appliedCoupon,
     couponDiscount,
     total,
@@ -71,6 +74,20 @@ export const Checkout: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (!shippingSettingsReady) {
+      setErrorMessage(shippingSettingsError || 'Store shipping settings are not configured. Please contact the store.');
+      return;
+    }
+
+    if (paymentMethod === 'cod' && !codEnabled) {
+      setErrorMessage('Cash on Delivery is not enabled by the store.');
+      return;
+    }
+    if (paymentMethod === 'razorpay' && typeof window.Razorpay === 'undefined') {
+      setErrorMessage('The online payment service did not load. Please try again later.');
+      return;
+    }
 
     // Validate phone number (10 digits)
     if (!/^\d{10}$/.test(formData.mobile.trim())) {
@@ -123,27 +140,13 @@ export const Checkout: React.FC = () => {
 
       // Case 2: Razorpay Online Payment
       if (paymentMethod === 'razorpay') {
-        const razorpayKey = createdOrder.razorpayKeyId || 'rzp_test_placeholder';
-
-        // Check if official Razorpay checkout script loaded
-        if (typeof window.Razorpay === 'undefined') {
-          // If in simulator / offline mode or script blocked
-          await api.verifyPayment({
-            razorpay_order_id: createdOrder.razorpayOrderId || 'sim_order',
-            razorpay_payment_id: `pay_sim_${Date.now()}`,
-            razorpay_signature: 'sim_sig',
-            orderId: createdOrder.orderId
-          });
-          clearCart();
-          navigate(`/order-success/${createdOrder.orderId}?mobile=${encodeURIComponent(formData.mobile)}`);
-          return;
-        }
+        const razorpayKey = createdOrder.razorpayKeyId;
 
         const options = {
           key: razorpayKey,
           amount: Math.round(createdOrder.total * 100),
           currency: 'INR',
-          name: 'JEEVAN SHAILI',
+          name: 'Jeevan Shaili Ayurveda',
           description: `Order ${createdOrder.orderId} - Ayurvedic Dant Manjan`,
           image: '/jeevan-shaili-logo.png',
           order_id: createdOrder.razorpayOrderId,
@@ -403,7 +406,7 @@ export const Checkout: React.FC = () => {
                   />
                 </div>
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  UPI (GPay, PhonePe, Paytm), RuPay &amp; Cards, Net Banking. Instant order confirmation.
+                  Online payment availability and supported methods depend on the configured payment gateway.
                 </p>
                 <div className="flex gap-1.5 text-[9px] font-bold text-slate-400">
                   <span className="bg-white px-2 py-0.5 rounded border border-cream-dark">UPI</span>
@@ -413,6 +416,7 @@ export const Checkout: React.FC = () => {
               </label>
 
               {/* Option 2: Cash on Delivery (COD) */}
+              {codEnabled && (
               <label
                 className={`p-5 rounded-2xl border-2 cursor-pointer transition flex flex-col justify-between space-y-3 ${
                   paymentMethod === 'cod'
@@ -433,13 +437,12 @@ export const Checkout: React.FC = () => {
                     className="accent-forest w-4 h-4"
                   />
                 </div>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Pay cash directly to the courier executive when your JEEVAN SHAILI parcel is delivered.
-                </p>
+                <p className="text-[11px] text-slate-500 leading-relaxed">Pay at delivery where supported by the configured store policy.</p>
                 <div className="text-[10px] text-emerald-700 font-bold">
-                  ✓ Available across all Indian PIN codes
+                  ✓ Cash on Delivery enabled
                 </div>
               </label>
+              )}
 
             </div>
           </div>
@@ -486,7 +489,9 @@ export const Checkout: React.FC = () => {
               <div className="flex justify-between">
                 <span>Shipping Charge</span>
                 <span className="font-bold text-slate-800">
-                  {shippingCharge === 0 ? <span className="text-emerald-700 font-bold">FREE</span> : `₹${shippingCharge}`}
+                  {shippingSettingsReady
+                    ? shippingCharge === 0 ? <span className="text-emerald-700 font-bold">FREE</span> : `₹${shippingCharge}`
+                    : 'Not configured'}
                 </span>
               </div>
 
@@ -499,8 +504,8 @@ export const Checkout: React.FC = () => {
             {/* Place Order CTA */}
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="w-full bg-forest hover:bg-forest-dark text-cream font-bold py-4 px-6 rounded-2xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-luxury disabled:opacity-75 disabled:cursor-wait"
+              disabled={isSubmitting || !shippingSettingsReady || (paymentMethod === 'cod' && !codEnabled)}
+              className="w-full bg-forest hover:bg-forest-dark text-cream font-bold py-4 px-6 rounded-2xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-luxury disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (
                 <span>Securing Order...</span>
@@ -512,11 +517,8 @@ export const Checkout: React.FC = () => {
               )}
             </button>
 
-            {/* Safe & Secure Guarantee */}
             <div className="text-[11px] text-slate-500 text-center space-y-1">
-              <p className="font-semibold text-forest flex items-center justify-center gap-1">
-                <ShieldCheck className="w-4 h-4 text-gold" /> 256-Bit SSL Encrypted Checkout
-              </p>
+              <p>Payment is processed by the configured payment provider.</p>
               <p>JEEVAN SHAILI PVT. LTD., Bangalipura, Banda, Uttar Pradesh</p>
             </div>
           </div>

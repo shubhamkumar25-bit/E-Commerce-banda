@@ -12,6 +12,9 @@ interface CartContextType {
   subtotal: number;
   shippingCharge: number;
   freeShippingThreshold: number;
+  shippingSettingsReady: boolean;
+  shippingSettingsError: string | null;
+  codEnabled: boolean;
   appliedCoupon: Coupon | null;
   couponDiscount: number;
   total: number;
@@ -52,6 +55,28 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const [couponDiscount, setCouponDiscount] = useState<number>(0);
+  const [storeSettings, setStoreSettings] = useState<{
+    shippingCharge: number;
+    freeShippingMinimum: number;
+    codEnabled: boolean;
+  } | null>(null);
+  const [shippingSettingsError, setShippingSettingsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api.getStoreSettings()
+      .then((settings) => {
+        if (active) setStoreSettings(settings);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setShippingSettingsError(error instanceof Error ? error.message : 'Store shipping settings are unavailable.');
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
@@ -86,7 +111,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             price: product.price,
             salePrice: product.salePrice,
             image: product.images[0] || '/images/products/jeevan-shaili-dant-manjan.jpg',
-            volume: product.volume || 'Tooth powder',
+            volume: product.volume || '100 g',
             quantity: Math.min(quantity, product.stock || 99),
             maxStock: product.stock || 99
           }
@@ -128,8 +153,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return sum + price * item.quantity;
   }, 0);
 
-  const freeShippingThreshold = 499;
-  const shippingCharge = subtotal >= freeShippingThreshold || subtotal === 0 ? 0 : 49;
+  const freeShippingThreshold = storeSettings?.freeShippingMinimum ?? 0;
+  const shippingSettingsReady = storeSettings !== null;
+  const shippingCharge = storeSettings
+    ? subtotal >= freeShippingThreshold ? 0 : storeSettings.shippingCharge
+    : 0;
+  const codEnabled = storeSettings?.codEnabled ?? false;
 
   // Recalculate coupon discount whenever subtotal changes
   useEffect(() => {
@@ -188,6 +217,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         subtotal,
         shippingCharge,
         freeShippingThreshold,
+        shippingSettingsReady,
+        shippingSettingsError,
+        codEnabled,
         appliedCoupon,
         couponDiscount,
         total,

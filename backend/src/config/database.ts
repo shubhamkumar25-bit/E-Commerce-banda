@@ -49,7 +49,7 @@ async function initDefaultAdmin() {
       }
       const password = await bcrypt.hash(configuredPassword, 12);
       await Admin.create({
-        name: 'JEEVAN SHAILI Admin',
+        name: 'Jeevan Shaili Ayurveda Admin',
         email,
         password,
         role: 'superadmin',
@@ -65,16 +65,12 @@ async function initDefaultAdmin() {
 async function initDefaultSettings() {
   try {
     const defaultSettings = [
-      { key: 'brandName', value: 'JEEVAN SHAILI' },
+      { key: 'brandName', value: 'Jeevan Shaili Ayurveda' },
       { key: 'companyName', value: 'JEEVAN SHAILI PVT. LTD.' },
-      { key: 'tagline', value: 'प्राकृतिक शुद्धता और प्राचीन ज्ञान से परिपूर्ण स्वास्थ्य का सच्चा साथी!' },
+      { key: 'tagline', value: 'प्राकृतिक का वरदान, आयुर्वेद का विधान' },
       { key: 'phone', value: '+91 7607033877' },
       { key: 'email', value: 'jeevanshailipvtltd@gmail.com' },
       { key: 'location', value: 'BANGALIPURA, BANDA, UTTAR PRADESH - 210001, INDIA' },
-      { key: 'shippingCharge', value: 49 },
-      { key: 'freeShippingMinimum', value: 499 },
-      { key: 'codEnabled', value: true },
-      { key: 'announcementText', value: '🌿 Pure Ayurvedic Oral Care from Banda! Flat ₹50 OFF on orders above ₹499 with code AYURVEDA50 | Free Shipping on Prepaid Orders' },
     ];
 
     const requiredBrandSettings = new Set(['brandName', 'companyName', 'tagline', 'phone', 'email', 'location']);

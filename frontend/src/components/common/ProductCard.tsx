@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingBag, Zap, Check, Eye } from 'lucide-react';
 import { Product } from '../../types';
 import { useCart } from '../../context/CartContext';
-import { RatingStars } from './RatingStars';
 import { SafeImage } from './SafeImage';
 import { resolveImageUrl } from '../../services/api';
 
@@ -24,7 +23,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     ? Math.round(((originalPrice - product.salePrice!) / originalPrice) * 100)
     : 0;
 
-  const isOutOfStock = product.stock <= 0;
+  const isPriceConfigured = product.price > 0;
+  const isOutOfStock = product.stock <= 0 || !isPriceConfigured;
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -68,7 +68,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       {/* Volume Badge */}
       <div className="absolute top-3 right-3 z-10">
         <span className="bg-white/90 backdrop-blur-sm text-forest font-bold text-[11px] px-2.5 py-1 rounded-lg border border-cream-dark shadow-sm">
-          {product.volume || '100ml'}
+          {product.volume || '100 g'}
         </span>
       </div>
 
@@ -95,10 +95,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <div className="p-5 flex-1 flex flex-col justify-between">
         <div>
           {/* Star Ratings */}
-          <div className="mb-2">
-            <RatingStars rating={product.averageRating || 4.9} totalReviews={product.totalReviews} size="sm" />
-          </div>
-
           {/* Product Title */}
           <Link to={`/product/${product.slug}`}>
             <h3 className="font-serif font-bold text-base text-forest group-hover:text-gold-dark transition-colors line-clamp-2 leading-snug">
@@ -116,7 +112,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <div className="mt-4 pt-3 border-t border-cream-dark/60">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mb-3">
             <span className="text-xl font-extrabold text-forest">
-              ₹{displayPrice}
+              {isPriceConfigured ? `₹${displayPrice}` : 'Price to be confirmed'}
             </span>
             {hasDiscount && (
               <span className="text-xs text-slate-400 line-through font-medium">
@@ -124,7 +120,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               </span>
             )}
             <span className="ml-auto text-[11px] font-semibold text-right">
-              {isOutOfStock ? (
+              {!isPriceConfigured ? (
+                <span className="text-amber-700">Price not set</span>
+              ) : isOutOfStock ? (
                 <span className="text-red-500">Out of Stock</span>
               ) : product.stock <= 5 ? (
                 <span className="text-amber-600 font-bold">Only {product.stock} left!</span>

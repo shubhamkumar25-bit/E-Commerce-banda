@@ -22,7 +22,7 @@ const blogSchema = new Schema<IBlog>({
   excerpt: { type: String, required: true },
   content: { type: String, required: true },
   image: { type: String, default: '' },
-  author: { type: String, default: 'JEEVAN SHAILI Ayurvedic Care' },
+  author: { type: String, default: 'Jeevan Shaili Ayurveda' },
   tags: [{ type: String }],
   isPublished: { type: Boolean, default: true },
   metaTitle: String,
