@@ -67,7 +67,7 @@ async function initDefaultSettings() {
     const defaultSettings = [
       { key: 'brandName', value: 'Jeevan Shaili Ayurveda' },
       { key: 'companyName', value: 'JEEVAN SHAILI PVT. LTD.' },
-      { key: 'tagline', value: 'प्राकृतिक का वरदान, आयुर्वेद का विधान' },
+      { key: 'tagline', value: 'आयुर्वेद का वरदान, सम्पूर्ण दाँतों का समाधान' },
       { key: 'phone', value: '+91 7607033877' },
       { key: 'email', value: 'jeevanshailipvtltd@gmail.com' },
       { key: 'location', value: 'BANGALIPURA, BANDA, UTTAR PRADESH - 210001, INDIA' },

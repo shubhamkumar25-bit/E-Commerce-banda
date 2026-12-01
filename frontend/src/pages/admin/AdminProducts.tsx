@@ -12,7 +12,7 @@ import {
   AlertTriangle,
   Upload
 } from 'lucide-react';
-import { api } from '../../services/api';
+import { api, resolveProductImage } from '../../services/api';
 import { Product, Category } from '../../types';
 
 export const AdminProducts: React.FC = () => {
@@ -74,7 +74,7 @@ export const AdminProducts: React.FC = () => {
       isFeatured: false,
       isBestSeller: false,
       isActive: true,
-      imageUrl: '/images/products/jeevan-shaili-dant-manjan.jpg'
+      imageUrl: '/images/jeevan-shaili-product.jpeg'
     });
     setModalOpen(true);
   };
@@ -98,7 +98,7 @@ export const AdminProducts: React.FC = () => {
       isFeatured: p.isFeatured || false,
       isBestSeller: p.isBestSeller || false,
       isActive: p.isActive !== undefined ? p.isActive : true,
-      imageUrl: p.images[0] || '/images/products/jeevan-shaili-dant-manjan.jpg'
+      imageUrl: resolveProductImage(p.slug, p.images, p.name)
     });
     setModalOpen(true);
   };
@@ -206,7 +206,7 @@ export const AdminProducts: React.FC = () => {
                 <tr key={prod._id} className="hover:bg-slate-50/80 transition">
                   <td className="py-4 px-6 flex items-center gap-3">
                     <img
-                      src={prod.images[0] || '/images/products/jeevan-shaili-dant-manjan.jpg'}
+                      src={resolveProductImage(prod.slug, prod.images, prod.name)}
                       alt={prod.name}
                       className="w-12 h-12 object-contain p-1 bg-cream-light rounded-xl border border-cream-dark shrink-0"
                     />
@@ -362,7 +362,7 @@ export const AdminProducts: React.FC = () => {
                     type="text"
                     value={formData.imageUrl}
                     onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                    placeholder="/images/products/jeevan-shaili-dant-manjan.jpg"
+                    placeholder="/images/jeevan-shaili-product.jpeg"
                     className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold"
                   />
                 </div>

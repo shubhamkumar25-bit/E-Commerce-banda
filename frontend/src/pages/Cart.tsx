@@ -3,11 +3,15 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Trash2, ShoppingBag, ArrowRight, Tag, Truck, ShieldCheck, Check } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { SafeImage } from '../components/common/SafeImage';
-import { resolveImageUrl } from '../services/api';
+import { resolveProductImage } from '../services/api';
 
 export const Cart: React.FC = () => {
   const {
     items,
+    cartReady,
+    cartSaving,
+    cartSyncError,
+    cartWarning,
     updateQuantity,
     removeFromCart,
     subtotal,
@@ -27,6 +31,10 @@ export const Cart: React.FC = () => {
   const [couponMsg, setCouponMsg] = useState<{ success: boolean; text: string } | null>(null);
 
   const navigate = useNavigate();
+
+  if (!cartReady && !cartSyncError) {
+    return <div className="max-w-4xl mx-auto px-4 py-20 text-center text-forest">Loading your saved cart...</div>;
+  }
 
   const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,6 +58,8 @@ export const Cart: React.FC = () => {
   if (items.length === 0) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-6">
+        {cartSyncError && <p className="text-sm text-red-700" role="alert">{cartSyncError}</p>}
+        {cartWarning && <p className="text-sm text-amber-800" role="status">{cartWarning}</p>}
         <div className="w-24 h-24 mx-auto rounded-full bg-cream flex items-center justify-center text-forest">
           <ShoppingBag className="w-10 h-10 text-gold" />
         </div>
@@ -76,6 +86,18 @@ export const Cart: React.FC = () => {
         <h1 className="font-serif text-3xl font-extrabold text-forest">Your Shopping Cart</h1>
         <p className="text-slate-500 text-xs mt-1">Review your Ayurvedic oral care selection</p>
       </div>
+
+      {cartSyncError ? (
+        <p className="p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800" role="alert">
+          Cart could not be saved to the database: {cartSyncError}
+        </p>
+      ) : cartWarning ? (
+        <p className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900" role="status">
+          {cartWarning}
+        </p>
+      ) : cartSaving ? (
+        <p className="text-xs text-slate-500" role="status">Saving cart...</p>
+      ) : null}
 
       <div className={`p-4 rounded-2xl border ${shippingSettingsReady ? 'bg-cream border-cream-dark' : 'bg-amber-50 border-amber-200 text-amber-900'}`} role={shippingSettingsReady ? undefined : 'status'}>
         <div className="flex items-center justify-between text-xs font-bold text-forest mb-2">
@@ -111,7 +133,7 @@ export const Cart: React.FC = () => {
                   {/* Thumbnail & Title */}
                   <div className="flex items-center gap-4 w-full sm:w-auto">
                     <SafeImage
-                      src={resolveImageUrl(item.image)}
+                      src={resolveProductImage(item.slug, [item.image], item.name)}
                       alt={item.name}
                       className="w-20 h-20 object-contain p-2 bg-cream-light rounded-2xl border border-cream-dark shrink-0"
                     />
@@ -252,7 +274,8 @@ export const Cart: React.FC = () => {
             {/* Proceed to Checkout CTA */}
             <button
               onClick={() => navigate('/checkout')}
-              className="w-full bg-forest hover:bg-forest-dark text-cream font-bold py-4 px-6 rounded-2xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-luxury"
+              disabled={!cartReady || cartSaving || Boolean(cartSyncError)}
+              className="w-full bg-forest hover:bg-forest-dark text-cream font-bold py-4 px-6 rounded-2xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-luxury disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span>Proceed to Checkout</span>
               <ArrowRight className="w-4 h-4 text-gold" />

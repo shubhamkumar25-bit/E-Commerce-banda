@@ -13,7 +13,7 @@ import {
   Clock,
   Heart
 } from 'lucide-react';
-import { api, resolveImageUrl } from '../services/api';
+import { api, resolveImageUrl, resolveProductImage } from '../services/api';
 import { Product, Review } from '../types';
 import { useCart } from '../context/CartContext';
 import { RatingStars } from '../components/common/RatingStars';
@@ -135,9 +135,14 @@ export const ProductDetails: React.FC = () => {
     }
   };
 
-  const productImages = product.images?.length > 0
-    ? product.images
-    : ['/images/products/jeevan-shaili-dant-manjan.jpg'];
+  const isJeevanShailiManjan =
+    product.slug === 'jeevan-shaili-ayurvedic-dant-manjan'
+    || product.name.toLowerCase().includes('jeevan shaili');
+  const productImages = isJeevanShailiManjan
+    ? [resolveProductImage(product.slug)]
+    : product.images?.length > 0
+      ? product.images
+      : ['/images/jeevan-shaili-product.jpeg'];
   const productStructuredData = {
     '@context': 'https://schema.org',
     '@type': 'Product',

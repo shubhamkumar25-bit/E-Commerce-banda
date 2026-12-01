@@ -112,7 +112,7 @@ export const Header: React.FC = () => {
 
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 xl:px-10">
         <div className="flex min-h-[76px] items-center gap-3 lg:gap-6">
-          <button type="button" onClick={() => setMobileMenuOpen((open) => !open)} className="rounded-lg p-2 text-forest lg:hidden" aria-label="Toggle navigation">
+          <button type="button" onClick={() => setMobileMenuOpen((open) => !open)} className="rounded-lg p-2 text-forest xl:hidden" aria-label="Toggle navigation">
             {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
 
@@ -122,10 +122,9 @@ export const Header: React.FC = () => {
               <span className="sm:hidden">Jeevan Shaili<br />Ayurveda</span>
               <span className="hidden whitespace-nowrap sm:inline">Jeevan Shaili Ayurveda</span>
             </span>
-            <span className="hidden whitespace-nowrap text-[9px] font-semibold tracking-[0.18em] text-gold xl:block">AYURVEDIC PRODUCTS</span>
           </Link>
 
-          <nav className="ml-auto hidden min-w-0 items-center gap-4 xl:gap-6 lg:flex">
+          <nav className="ml-auto hidden min-w-0 items-center gap-3 xl:flex xl:gap-4">
             {navLinks.slice(0, 2).map((link) => (
               <Link key={link.key} to={link.path} className={`whitespace-nowrap border-b-2 py-2 text-[13px] font-semibold ${isActive(link.path) ? 'border-gold text-forest' : 'border-transparent text-slate-700 hover:text-forest'}`}>
                 {text[link.key]}
@@ -144,7 +143,7 @@ export const Header: React.FC = () => {
             ))}
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 lg:ml-3">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 xl:ml-3">
             <button type="button" onClick={() => setSearchOpen((open) => !open)} className="rounded-full p-2.5 text-slate-700 hover:bg-cream hover:text-forest" aria-label={text.search}><Search className="h-5 w-5" /></button>
             <button type="button" onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')} className="rounded-full border border-cream-dark px-2.5 py-1.5 text-[11px] font-bold text-forest" aria-label="Change language">
               {language === 'en' ? 'हिंदी' : 'EN'}

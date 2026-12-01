@@ -10,7 +10,7 @@ import { WebsiteSettings } from '../models/WebsiteSettings';
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const MONGODB_URI = process.env.MONGODB_URI;
-const PRODUCT_IMAGE = '/images/products/jeevan-shaili-dant-manjan.jpg';
+const PRODUCT_IMAGE = '/images/jeevan-shaili-product.jpeg';
 
 async function seed() {
   if (!MONGODB_URI) throw new Error('MONGODB_URI is required to seed the database.');
@@ -70,12 +70,15 @@ async function seed() {
       expiryInfo: '',
       tags: ['ayurvedic', 'dant manjan', 'tooth powder', 'oral care']
     });
+  } else {
+    existingProduct.images = [PRODUCT_IMAGE];
+    await existingProduct.save();
   }
 
   const settings = [
     ['brandName', 'Jeevan Shaili Ayurveda'],
     ['companyName', 'JEEVAN SHAILI PVT. LTD.'],
-    ['tagline', 'प्राकृतिक का वरदान, आयुर्वेद का विधान'],
+    ['tagline', 'आयुर्वेद का वरदान, सम्पूर्ण दाँतों का समाधान'],
     ['phone', '+91 7607033877'],
     ['email', 'jeevanshailipvtltd@gmail.com'],
     ['location', 'BANGALIPURA, BANDA, UTTAR PRADESH - 210001, INDIA']

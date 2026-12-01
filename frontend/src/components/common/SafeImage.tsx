@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { SITE } from '../../config/site';
 
 interface SafeImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
@@ -7,6 +7,10 @@ interface SafeImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
 
 export const SafeImage: React.FC<SafeImageProps> = ({ src, alt = '', onError, ...props }) => {
   const [imageSource, setImageSource] = useState(src || SITE.fallbackImage);
+
+  useEffect(() => {
+    setImageSource(src || SITE.fallbackImage);
+  }, [src]);
 
   return (
     <img

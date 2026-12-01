@@ -11,7 +11,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { api, resolveImageUrl } from '../services/api';
+import { api, resolveProductImage } from '../services/api';
 import { SafeImage } from '../components/common/SafeImage';
 
 declare global {
@@ -23,6 +23,9 @@ declare global {
 export const Checkout: React.FC = () => {
   const {
     items,
+    cartReady,
+    cartSaving,
+    cartSyncError,
     subtotal,
     shippingCharge,
     shippingSettingsReady,
@@ -58,6 +61,7 @@ export const Checkout: React.FC = () => {
     return (
       <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-4">
         <h2 className="font-serif text-2xl font-bold text-forest">Your Cart is Empty</h2>
+        {cartSyncError && <p className="text-sm text-red-700" role="alert">{cartSyncError}</p>}
         <p className="text-slate-600 text-sm">Please add items to your cart before proceeding to checkout.</p>
         <Link to="/shop" className="inline-block bg-forest text-cream font-bold px-6 py-2.5 rounded-full text-xs uppercase">
           Go to Shop
@@ -74,6 +78,11 @@ export const Checkout: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (!cartReady || cartSaving || cartSyncError) {
+      setErrorMessage(cartSyncError || 'Please wait until your cart has been saved before placing your order.');
+      return;
+    }
 
     if (!shippingSettingsReady) {
       setErrorMessage(shippingSettingsError || 'Store shipping settings are not configured. Please contact the store.');
@@ -461,7 +470,7 @@ export const Checkout: React.FC = () => {
               {items.map((it) => (
                 <div key={it.productId} className="flex items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2.5">
-                    <SafeImage src={resolveImageUrl(it.image)} alt={it.name} className="w-10 h-10 object-contain p-1 bg-cream-light rounded-lg border border-cream-dark" />
+                    <SafeImage src={resolveProductImage(it.slug, [it.image], it.name)} alt={it.name} className="w-10 h-10 object-contain p-1 bg-cream-light rounded-lg border border-cream-dark" />
                     <div>
                       <p className="font-bold text-forest truncate max-w-[150px]">{it.name}</p>
                       <p className="text-slate-400 text-[10px]">Qty: {it.quantity} • {it.volume}</p>
@@ -504,7 +513,7 @@ export const Checkout: React.FC = () => {
             {/* Place Order CTA */}
             <button
               type="submit"
-              disabled={isSubmitting || !shippingSettingsReady || (paymentMethod === 'cod' && !codEnabled)}
+              disabled={isSubmitting || !cartReady || cartSaving || Boolean(cartSyncError) || !shippingSettingsReady || (paymentMethod === 'cod' && !codEnabled)}
               className="w-full bg-forest hover:bg-forest-dark text-cream font-bold py-4 px-6 rounded-2xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-luxury disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (

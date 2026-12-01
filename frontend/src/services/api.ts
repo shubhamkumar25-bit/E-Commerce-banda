@@ -1,4 +1,5 @@
 import { SITE } from '../config/site';
+import { CartItem } from '../types';
 
 const configuredApiUrl = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
 const API_BASE = configuredApiUrl ? `${configuredApiUrl}/api` : '/api';
@@ -8,6 +9,14 @@ export const resolveImageUrl = (image?: string) => {
   if (/^(https?:)?\/\//.test(image) || image.startsWith('data:')) return image;
   if (configuredApiUrl && image.startsWith('/uploads/')) return `${configuredApiUrl}${image}`;
   return image.startsWith('/') ? image : `/${image}`;
+};
+
+export const resolveProductImage = (slug: string, images?: string[], name?: string) => {
+  const isJeevanShailiProduct =
+    slug === 'jeevan-shaili-ayurvedic-dant-manjan'
+    || name?.toLowerCase().includes('jeevan shaili');
+  if (isJeevanShailiProduct) return SITE.productImage;
+  return resolveImageUrl(images?.[0]);
 };
 
 export const getAuthToken = () => localStorage.getItem('jeevan_shaili_admin_token');
@@ -78,6 +87,23 @@ export const api = {
   },
   async createOrder(orderPayload: unknown) {
     return send('/orders', { method: 'POST', headers: getHeaders(), body: JSON.stringify(orderPayload) });
+  },
+  async getCart(cartId: string) {
+    const data = await get(`/cart/${encodeURIComponent(cartId)}`);
+    return data.data as {
+      exists: boolean;
+      items: CartItem[];
+      couponCode: string | null;
+      warning?: string | null;
+    };
+  },
+  async saveCart(cartId: string, items: Array<{ productId: string; quantity: number }>, couponCode: string | null) {
+    const data = await send(`/cart/${encodeURIComponent(cartId)}`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify({ items, couponCode })
+    });
+    return data.data as { items: CartItem[]; couponCode: string | null };
   },
   async trackOrder(orderId: string, mobile: string) {
     const data = await send('/orders/track', { method: 'POST', headers: getHeaders(), body: JSON.stringify({ orderId, mobile }) });

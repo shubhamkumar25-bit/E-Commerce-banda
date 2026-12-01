@@ -1,9 +1,13 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { CartItem, Product, Coupon } from '../types';
-import { api } from '../services/api';
+import { api, resolveProductImage } from '../services/api';
 
 interface CartContextType {
   items: CartItem[];
+  cartReady: boolean;
+  cartSaving: boolean;
+  cartSyncError: string | null;
+  cartWarning: string | null;
   addToCart: (product: Product, quantity?: number) => void;
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
@@ -26,34 +30,19 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const CART_STORAGE_KEY = 'jeevan_shaili_guest_cart';
 const COUPON_STORAGE_KEY = 'jeevan_shaili_applied_coupon';
+const CART_ID_STORAGE_KEY = 'jeevan_shaili_cart_id';
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [items, setItems] = useState<CartItem[]>(() => {
-    try {
-      const saved = localStorage.getItem(CART_STORAGE_KEY);
-      const parsed = saved ? JSON.parse(saved) : [];
-      if (!Array.isArray(parsed)) return [];
-      return parsed
-        .filter((item) => item?.productId && item?.name)
-        .map((item) => {
-          const maxStock = Number(item.maxStock) > 0 ? Number(item.maxStock) : 99;
-          const quantity = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
-          return { ...item, maxStock, quantity: Math.min(quantity, maxStock) };
-        });
-    } catch {
-      return [];
-    }
-  });
-
-  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(() => {
-    try {
-      const saved = localStorage.getItem(COUPON_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-
+  const [items, setItems] = useState<CartItem[]>([]);
+  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const [cartId, setCartId] = useState<string | null>(null);
+  const [cartReady, setCartReady] = useState(false);
+  const [cartCanSync, setCartCanSync] = useState(false);
+  const [cartSaving, setCartSaving] = useState(false);
+  const [cartSyncError, setCartSyncError] = useState<string | null>(null);
+  const [cartWarning, setCartWarning] = useState<string | null>(null);
+  const cartWriteQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const cartWriteVersion = useRef(0);
   const [couponDiscount, setCouponDiscount] = useState<number>(0);
   const [storeSettings, setStoreSettings] = useState<{
     shippingCharge: number;
@@ -64,14 +53,87 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let active = true;
-    api.getStoreSettings()
-      .then((settings) => {
-        if (active) setStoreSettings(settings);
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          setShippingSettingsError(error instanceof Error ? error.message : 'Store shipping settings are unavailable.');
+    const loadCart = async () => {
+      try {
+        let savedCartId = localStorage.getItem(CART_ID_STORAGE_KEY);
+        if (!savedCartId) {
+          savedCartId = crypto.randomUUID();
+          localStorage.setItem(CART_ID_STORAGE_KEY, savedCartId);
         }
+        setCartId(savedCartId);
+
+        const savedCart = await api.getCart(savedCartId);
+        let cartItems = savedCart.items;
+        let couponCode = savedCart.couponCode;
+        let legacyCartWarning: string | null = null;
+
+        if (!savedCart.exists) {
+          const legacyCart = localStorage.getItem(CART_STORAGE_KEY);
+          let legacyItems: Array<{ productId: string; quantity: number }> = [];
+          if (legacyCart) {
+            try {
+              const parsedLegacyCart: unknown = JSON.parse(legacyCart);
+              if (Array.isArray(parsedLegacyCart)) {
+                legacyItems = parsedLegacyCart
+                  .filter((item): item is CartItem =>
+                    Boolean(item?.productId) && Number.isInteger(Number(item.quantity)) && Number(item.quantity) > 0
+                  )
+                  .map((item) => ({ productId: item.productId, quantity: Number(item.quantity) }));
+              }
+            } catch {
+              legacyCartWarning = 'Your previous browser cart could not be migrated.';
+            }
+          }
+          const legacyCoupon = localStorage.getItem(COUPON_STORAGE_KEY);
+          if (legacyCoupon) {
+            try {
+              couponCode = JSON.parse(legacyCoupon)?.code || null;
+            } catch {
+              couponCode = null;
+            }
+          }
+          if (legacyItems.length > 0 || couponCode) {
+            const migratedCart = await api.saveCart(savedCartId, legacyItems, couponCode);
+            cartItems = migratedCart.items;
+            couponCode = migratedCart.couponCode;
+          }
+        }
+
+        let restoredCoupon: Coupon | null = null;
+        let couponWarning: string | null = null;
+        if (couponCode) {
+          const subtotal = cartItems.reduce((sum, item) => sum + (item.salePrice || item.price) * item.quantity, 0);
+          try {
+            const result = await api.validateCoupon(couponCode, subtotal);
+            restoredCoupon = result.data?.coupon || null;
+            if (!restoredCoupon) couponWarning = 'Your saved coupon could not be restored. Please apply it again.';
+          } catch {
+            couponWarning = 'Your saved coupon is no longer valid. Please apply another coupon.';
+          }
+        }
+
+        localStorage.removeItem(CART_STORAGE_KEY);
+        localStorage.removeItem(COUPON_STORAGE_KEY);
+        if (active) {
+          setItems(cartItems);
+          setAppliedCoupon(restoredCoupon);
+          setCartWarning([legacyCartWarning, couponWarning, savedCart.warning].filter(Boolean).join(' ') || null);
+          setCartCanSync(true);
+          setCartReady(true);
+        }
+      } catch (error: unknown) {
+        if (active) {
+          setCartSyncError(error instanceof Error ? error.message : 'Unable to load your cart from the database.');
+          setCartReady(true);
+        }
+      }
+    };
+
+    void loadCart();
+    api.getStoreSettings()
+      .then((settings) => { if (active) setStoreSettings(settings); })
+      .catch((error: unknown) => {
+        if (active) setShippingSettingsError(error instanceof Error ? error.message : 'Store shipping settings are unavailable.');
       });
     return () => {
       active = false;
@@ -79,16 +141,27 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
-  }, [items]);
+    if (!cartCanSync || !cartId) return;
 
-  useEffect(() => {
-    if (appliedCoupon) {
-      localStorage.setItem(COUPON_STORAGE_KEY, JSON.stringify(appliedCoupon));
-    } else {
-      localStorage.removeItem(COUPON_STORAGE_KEY);
-    }
-  }, [appliedCoupon]);
+    const version = ++cartWriteVersion.current;
+    setCartSaving(true);
+    setCartSyncError(null);
+    const cartItems = items.map(({ productId, quantity }) => ({ productId, quantity }));
+    const couponCode = appliedCoupon?.code || null;
+    cartWriteQueue.current = cartWriteQueue.current
+      .catch(() => undefined)
+      .then(() => api.saveCart(cartId, cartItems, couponCode));
+    cartWriteQueue.current
+      .then(() => {
+        if (version === cartWriteVersion.current) setCartSaving(false);
+      })
+      .catch((error: unknown) => {
+        if (version === cartWriteVersion.current) {
+          setCartSaving(false);
+          setCartSyncError(error instanceof Error ? error.message : 'Unable to save your cart to the database.');
+        }
+      });
+  }, [items, appliedCoupon, cartCanSync, cartId]);
 
   const addToCart = (product: Product, quantity = 1) => {
     if (product.stock <= 0) return;
@@ -110,7 +183,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             slug: product.slug,
             price: product.price,
             salePrice: product.salePrice,
-            image: product.images[0] || '/images/products/jeevan-shaili-dant-manjan.jpg',
+            image: resolveProductImage(product.slug, product.images, product.name),
             volume: product.volume || '100 g',
             quantity: Math.min(quantity, product.stock || 99),
             maxStock: product.stock || 99
@@ -142,8 +215,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setItems([]);
     setAppliedCoupon(null);
     setCouponDiscount(0);
-    localStorage.removeItem(CART_STORAGE_KEY);
-    localStorage.removeItem(COUPON_STORAGE_KEY);
   };
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -209,6 +280,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <CartContext.Provider
       value={{
         items,
+        cartReady,
+        cartSaving,
+        cartSyncError,
+        cartWarning,
         addToCart,
         removeFromCart,
         updateQuantity,

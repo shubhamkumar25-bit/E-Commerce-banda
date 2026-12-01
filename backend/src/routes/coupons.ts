@@ -61,7 +61,20 @@ router.post('/validate', async (req: Request, res: Response): Promise<void> => {
         type: coupon.type,
         value: coupon.value,
         discount,
-        description: coupon.description
+        description: coupon.description,
+        coupon: {
+          _id: coupon._id,
+          code: coupon.code,
+          type: coupon.type,
+          value: coupon.value,
+          minOrderValue: coupon.minOrderValue,
+          maxDiscount: coupon.maxDiscount,
+          usageLimit: coupon.usageLimit,
+          usedCount: coupon.usedCount,
+          expiryDate: coupon.expiryDate,
+          isActive: coupon.isActive,
+          description: coupon.description
+        }
       }
     });
   } catch (error: any) {

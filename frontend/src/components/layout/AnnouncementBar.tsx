@@ -12,7 +12,7 @@ export const AnnouncementBar: React.FC = () => {
           </span>
         </div>
         <div className="hidden md:block text-cream/80 text-[11px]">
-          प्राकृतिक का वरदान, आयुर्वेद का विधान
+          आयुर्वेद का वरदान, सम्पूर्ण दाँतों का समाधान
         </div>
       </div>
     </div>

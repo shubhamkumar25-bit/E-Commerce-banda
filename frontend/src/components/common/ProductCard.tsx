@@ -4,7 +4,8 @@ import { ShoppingBag, Zap, Check, Eye } from 'lucide-react';
 import { Product } from '../../types';
 import { useCart } from '../../context/CartContext';
 import { SafeImage } from './SafeImage';
-import { resolveImageUrl } from '../../services/api';
+import { resolveProductImage } from '../../services/api';
+import { SITE } from '../../config/site';
 
 interface ProductCardProps {
   product: Product;
@@ -25,6 +26,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
   const isPriceConfigured = product.price > 0;
   const isOutOfStock = product.stock <= 0 || !isPriceConfigured;
+  const isJeevanShailiManjan =
+    product.slug === 'jeevan-shaili-ayurvedic-dant-manjan'
+    || product.name.toLowerCase().includes('jeevan shaili');
+  const productImage = isJeevanShailiManjan
+    ? SITE.fallbackImage
+    : resolveProductImage(product.slug, product.images, product.name);
+  const categoryName = typeof product.category === 'object'
+    ? product.category.name
+    : 'Ayurvedic Oral Care';
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -78,7 +88,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         className="block relative aspect-square overflow-hidden bg-gradient-to-b from-cream-light to-white p-6"
       >
         <SafeImage
-          src={resolveImageUrl(product.images[0])}
+          src={productImage}
           alt={product.name}
           className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
           loading="lazy"
@@ -101,6 +111,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               {product.name}
             </h3>
           </Link>
+
+          <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-[#087A32]">
+            {categoryName} · Herbal Tooth Powder
+          </p>
+          {isJeevanShailiManjan && (
+            <p className="mt-1 text-xs font-bold text-forest">35+ Ayurvedic Herbs</p>
+          )}
 
           {/* Short Description */}
           <p className="text-slate-600 text-xs mt-1.5 line-clamp-2 leading-relaxed">
