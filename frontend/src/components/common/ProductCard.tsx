@@ -277,7 +277,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                       ? 'bg-[#5D7554] text-white'
                       : isOutOfStock
                         ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                        : 'bg-[#174D35] hover:bg-[#103A29] text-white'
+                        : 'bg-[#103D2A] hover:bg-[#174D35] text-white'
                   }`}
                 >
                   {added ? (
@@ -431,7 +431,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                       type="button"
                       onClick={handleAddToCart}
                       disabled={isOutOfStock}
-                      className="flex-1 py-3 px-4 rounded-xl bg-[#174D35] hover:bg-[#103A29] text-white font-semibold text-xs uppercase tracking-wider transition disabled:opacity-50"
+                      className="flex-1 py-3 px-4 rounded-xl bg-[#103D2A] hover:bg-[#174D35] text-white font-semibold text-xs uppercase tracking-wider transition disabled:opacity-50"
                     >
                       {added ? 'Added to Cart!' : 'Add to Cart'}
                     </button>
