@@ -12,6 +12,8 @@ export interface IOrderItem {
 
 export interface IOrder extends Document {
   orderId: string;
+  user?: mongoose.Types.ObjectId;
+  idempotencyKey?: string;
   customer: {
     name: string;
     mobile: string;
@@ -39,7 +41,7 @@ export interface IOrder extends Document {
   paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
-  orderStatus: 'placed' | 'confirmed' | 'processing' | 'shipped' | 'out_for_delivery' | 'delivered' | 'cancelled' | 'return_requested' | 'returned' | 'refunded';
+  orderStatus: 'placed' | 'confirmed' | 'processing' | 'packed' | 'shipped' | 'out_for_delivery' | 'delivered' | 'cancelled' | 'return_requested' | 'returned' | 'refunded';
   trackingNumber?: string;
   courierName?: string;
   statusHistory: {
@@ -49,12 +51,17 @@ export interface IOrder extends Document {
   }[];
   estimatedDelivery?: Date;
   notes?: string;
+  cancellationReason?: string;
+  returnReason?: string;
+  stockRestored?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
 
 const orderSchema = new Schema<IOrder>({
   orderId: { type: String, required: true, unique: true },
+  user: { type: Schema.Types.ObjectId, ref: 'User' },
+  idempotencyKey: { type: String, trim: true },
   customer: {
     name: { type: String, required: true, trim: true },
     mobile: { type: String, required: true, trim: true },
@@ -100,6 +107,7 @@ const orderSchema = new Schema<IOrder>({
       'placed',
       'confirmed',
       'processing',
+      'packed',
       'shipped',
       'out_for_delivery',
       'delivered',
@@ -118,10 +126,15 @@ const orderSchema = new Schema<IOrder>({
     note: String
   }],
   estimatedDelivery: Date,
-  notes: String
+  notes: String,
+  cancellationReason: String,
+  returnReason: String,
+  stockRestored: { type: Boolean, default: false }
 }, { timestamps: true });
 
 orderSchema.index({ 'customer.mobile': 1 });
+orderSchema.index({ user: 1 });
+orderSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
 orderSchema.index({ orderStatus: 1 });
 orderSchema.index({ paymentStatus: 1 });
 orderSchema.index({ createdAt: -1 });

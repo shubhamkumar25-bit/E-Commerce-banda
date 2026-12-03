@@ -3,6 +3,7 @@ import { CartItem, Product, Coupon } from '../types';
 import { api, resolveProductImage } from '../services/api';
 
 interface CartContextType {
+  cartId: string | null;
   items: CartItem[];
   cartReady: boolean;
   cartSaving: boolean;
@@ -19,6 +20,7 @@ interface CartContextType {
   shippingSettingsReady: boolean;
   shippingSettingsError: string | null;
   codEnabled: boolean;
+  razorpayEnabled: boolean;
   appliedCoupon: Coupon | null;
   couponDiscount: number;
   total: number;
@@ -48,6 +50,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     shippingCharge: number;
     freeShippingMinimum: number;
     codEnabled: boolean;
+    razorpayEnabled: boolean;
   } | null>(null);
   const [shippingSettingsError, setShippingSettingsError] = useState<string | null>(null);
 
@@ -230,6 +233,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     ? subtotal >= freeShippingThreshold ? 0 : storeSettings.shippingCharge
     : 0;
   const codEnabled = storeSettings?.codEnabled ?? false;
+  const razorpayEnabled = storeSettings?.razorpayEnabled ?? false;
 
   // Recalculate coupon discount whenever subtotal changes
   useEffect(() => {
@@ -279,6 +283,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   return (
     <CartContext.Provider
       value={{
+        cartId,
         items,
         cartReady,
         cartSaving,
@@ -295,6 +300,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         shippingSettingsReady,
         shippingSettingsError,
         codEnabled,
+        razorpayEnabled,
         appliedCoupon,
         couponDiscount,
         total,

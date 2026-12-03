@@ -69,21 +69,23 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     if (sort === 'rating') sortObj = { averageRating: -1 };
     if (sort === 'newest') sortObj = { createdAt: -1 };
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const pageNum = Math.max(1, Number(page) || 1);
+    const limitNum = Math.min(50, Math.max(1, Number(limit) || 12));
+    const skip = (pageNum - 1) * limitNum;
     const total = await Product.countDocuments(query);
     const products = await Product.find(query)
       .populate('category', 'name slug')
       .sort(sortObj)
       .skip(skip)
-      .limit(Number(limit));
+      .limit(limitNum);
 
     res.json({
       success: true,
       data: {
         products,
         total,
-        page: Number(page),
-        pages: Math.ceil(total / Number(limit))
+        page: pageNum,
+        pages: Math.ceil(total / limitNum)
       }
     });
   } catch (error: any) {

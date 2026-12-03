@@ -1,51 +1,90 @@
 import { Router, Request, Response } from 'express';
 import { Order } from '../../models/Order';
+import { User } from '../../models/User';
 
 const router = Router();
 
-// GET /api/admin/customers
+// GET /api/admin/customers — Combine order customers and registered users
 router.get('/', async (req: Request, res: Response): Promise<void> => {
   try {
     const { page = 1, limit = 20, search } = req.query;
     const matchStage: any = {};
+    const userMatch: any = { isGuest: false };
 
     if (search) {
+      const regex = { $regex: search as string, $options: 'i' };
       matchStage.$or = [
-        { 'customer.name': { $regex: search as string, $options: 'i' } },
-        { 'customer.mobile': { $regex: search as string, $options: 'i' } },
-        { 'customer.email': { $regex: search as string, $options: 'i' } }
+        { 'customer.name': regex },
+        { 'customer.mobile': regex },
+        { 'customer.email': regex }
       ];
+      userMatch.$or = [{ name: regex }, { mobile: regex }, { email: regex }];
     }
 
-    const customers = await Order.aggregate([
-      { $match: matchStage },
-      {
-        $group: {
-          _id: '$customer.mobile',
-          name: { $first: '$customer.name' },
-          email: { $first: '$customer.email' },
-          mobile: { $first: '$customer.mobile' },
-          totalOrders: { $sum: 1 },
-          totalSpent: { $sum: '$pricing.total' },
-          city: { $first: '$shippingAddress.city' },
-          state: { $first: '$shippingAddress.state' },
-          lastOrderDate: { $max: '$createdAt' }
-        }
-      },
-      { $sort: { lastOrderDate: -1 } },
-      { $skip: (Number(page) - 1) * Number(limit) },
-      { $limit: Number(limit) }
+    const [orderCustomers, registeredUsers] = await Promise.all([
+      Order.aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: '$customer.mobile',
+            name: { $first: '$customer.name' },
+            email: { $first: '$customer.email' },
+            mobile: { $first: '$customer.mobile' },
+            totalOrders: { $sum: 1 },
+            totalSpent: { $sum: '$pricing.total' },
+            city: { $first: '$shippingAddress.city' },
+            state: { $first: '$shippingAddress.state' },
+            lastOrderDate: { $max: '$createdAt' }
+          }
+        },
+        { $sort: { lastOrderDate: -1 } }
+      ]),
+      User.find(userMatch).select('name email mobile addresses createdAt').sort({ createdAt: -1 })
     ]);
 
-    const totalCount = await Order.distinct('customer.mobile', matchStage);
+    const mergedMap = new Map<string, any>();
+    for (const oc of orderCustomers) {
+      mergedMap.set(oc.mobile, {
+        ...oc,
+        isRegistered: false
+      });
+    }
+    for (const u of registeredUsers) {
+      const existing = mergedMap.get(u.mobile);
+      const defaultAddr = u.addresses?.find((a) => a.isDefault) || u.addresses?.[0];
+      if (existing) {
+        existing.isRegistered = true;
+        existing.email = existing.email || u.email;
+        existing.registeredAt = u.createdAt;
+      } else {
+        mergedMap.set(u.mobile, {
+          _id: u._id,
+          name: u.name,
+          email: u.email,
+          mobile: u.mobile,
+          totalOrders: 0,
+          totalSpent: 0,
+          city: defaultAddr?.city || '—',
+          state: defaultAddr?.state || '',
+          lastOrderDate: u.createdAt,
+          isRegistered: true,
+          registeredAt: u.createdAt
+        });
+      }
+    }
+
+    const allCustomers = Array.from(mergedMap.values());
+    const pageNum = Math.max(1, Number(page) || 1);
+    const limitNum = Math.min(100, Math.max(1, Number(limit) || 20));
+    const start = (pageNum - 1) * limitNum;
 
     res.json({
       success: true,
       data: {
-        customers,
-        total: totalCount.length,
-        page: Number(page),
-        pages: Math.ceil(totalCount.length / Number(limit))
+        customers: allCustomers.slice(start, start + limitNum),
+        total: allCustomers.length,
+        page: pageNum,
+        pages: Math.ceil(allCustomers.length / limitNum)
       }
     });
   } catch (error: any) {
@@ -66,4 +105,3 @@ router.get('/:mobile/orders', async (req: Request, res: Response): Promise<void>
 });
 
 export default router;
-

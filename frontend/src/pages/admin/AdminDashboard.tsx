@@ -5,10 +5,9 @@ import {
   ShoppingBag,
   Package,
   Clock,
-  CheckCircle2,
+  Users,
   AlertTriangle,
   ArrowRight,
-  IndianRupee,
   Eye
 } from 'lucide-react';
 import { api } from '../../services/api';
@@ -17,8 +16,11 @@ import { Order, Product } from '../../types';
 export const AdminDashboard: React.FC = () => {
   const [stats, setStats] = useState({
     totalOrders: 0,
+    totalCustomers: 0,
     pendingOrders: 0,
+    packedOrders: 0,
     deliveredOrders: 0,
+    returnRequestedOrders: 0,
     totalRevenue: 0
   });
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
@@ -28,17 +30,19 @@ export const AdminDashboard: React.FC = () => {
   useEffect(() => {
     Promise.all([
       api.getAdminStats(),
-      api.getAdminOrders({ limit: '6' }),
+      api.getAdminOrders({ limit: '8' }),
       api.getAdminProducts({ limit: '100' })
     ]).then(([statsData, ordersData, prodData]) => {
       setStats({
         totalOrders: statsData?.totalOrders || 0,
+        totalCustomers: statsData?.totalCustomers || 0,
         pendingOrders: statsData?.pendingOrders || 0,
+        packedOrders: statsData?.packedOrders || 0,
         deliveredOrders: statsData?.deliveredOrders || 0,
+        returnRequestedOrders: statsData?.returnRequestedOrders || 0,
         totalRevenue: statsData?.totalRevenue || 0
       });
       setRecentOrders(ordersData?.orders || []);
-
       const lowStock = (prodData?.products || []).filter((p: Product) => p.stock <= 10);
       setLowStockProducts(lowStock);
       setLoading(false);
@@ -47,19 +51,18 @@ export const AdminDashboard: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      
-      {/* Dashboard Top Header */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-2xl sm:text-3xl font-extrabold text-forest">
             Store Performance Overview
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Jeevan Shaili Ayurveda Dant Manjan • Banda, UP Operations
+            Jeevan Shaili Ayurveda • Banda, UP Operations
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/admin/products"
             className="bg-forest hover:bg-forest-dark text-cream font-bold px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition shadow flex items-center gap-1.5"
@@ -67,29 +70,30 @@ export const AdminDashboard: React.FC = () => {
             <Package className="w-3.5 h-3.5 text-gold" />
             <span>Manage Products</span>
           </Link>
+          <Link
+            to="/admin/orders"
+            className="bg-white border border-slate-200 hover:border-forest text-forest font-bold px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition shadow-sm"
+          >
+            View Orders
+          </Link>
         </div>
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        
-        {/* Total Revenue */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
         <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-bold uppercase tracking-wider">Total Revenue</span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
-              ₹
-            </div>
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">₹</div>
           </div>
           <p className="text-2xl sm:text-3xl font-extrabold text-forest">
-            ₹{stats.totalRevenue.toLocaleString()}
+            {loading ? '—' : `₹${stats.totalRevenue.toLocaleString()}`}
           </p>
           <p className="text-[11px] text-emerald-600 font-bold flex items-center gap-1">
-            <TrendingUp className="w-3.5 h-3.5" /> Direct Store Sales
+            <TrendingUp className="w-3.5 h-3.5" /> Confirmed Paid Orders
           </p>
         </div>
 
-        {/* Total Orders */}
         <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-bold uppercase tracking-wider">Total Orders</span>
@@ -98,54 +102,51 @@ export const AdminDashboard: React.FC = () => {
             </div>
           </div>
           <p className="text-2xl sm:text-3xl font-extrabold text-forest">
-            {stats.totalOrders}
+            {loading ? '—' : stats.totalOrders}
           </p>
           <p className="text-[11px] text-slate-500 font-semibold">
-            Razorpay + Cash on Delivery
+            {stats.deliveredOrders} delivered • {stats.packedOrders} packed
           </p>
         </div>
 
-        {/* Pending Orders */}
         <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-2">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Pending Dispatch</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Total Customers</span>
+            <div className="w-9 h-9 rounded-xl bg-sage-light text-forest flex items-center justify-center">
+              <Users className="w-4 h-4 text-forest" />
+            </div>
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-forest">
+            {loading ? '—' : stats.totalCustomers}
+          </p>
+          <Link to="/admin/customers" className="text-[11px] text-forest font-bold hover:underline block">
+            Open customer directory →
+          </Link>
+        </div>
+
+        <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-2">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-xs font-bold uppercase tracking-wider">Pending Orders</span>
             <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
               <Clock className="w-4 h-4 text-amber-600" />
             </div>
           </div>
           <p className="text-2xl sm:text-3xl font-extrabold text-amber-700">
-            {stats.pendingOrders}
+            {loading ? '—' : stats.pendingOrders}
           </p>
-          <Link to="/admin/orders?status=placed" className="text-[11px] text-amber-700 font-bold hover:underline">
-            View pending orders →
+          <Link to="/admin/orders?status=placed" className="text-[11px] text-amber-700 font-bold hover:underline block">
+            {stats.returnRequestedOrders > 0 ? `${stats.returnRequestedOrders} return request(s)` : 'Review pending dispatch →'}
           </Link>
         </div>
-
-        {/* Delivered Orders */}
-        <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-2">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Delivered Orders</span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            </div>
-          </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-forest">
-            {stats.deliveredOrders}
-          </p>
-          <p className="text-[11px] text-emerald-600 font-bold">
-            Delivered successfully across India
-          </p>
-        </div>
-
       </div>
 
-      {/* Low Stock Warning Alert if any */}
+      {/* Low Stock Warning */}
       {lowStockProducts.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between text-xs text-amber-900">
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900">
           <div className="flex items-center gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
             <span>
-              <strong>Low Inventory Notice:</strong> {lowStockProducts.length} product(s) have 15 or fewer units in the Banda warehouse.
+              <strong>Low Inventory Notice:</strong> {lowStockProducts.length} product(s) have 10 or fewer units remaining.
             </span>
           </div>
           <Link to="/admin/products" className="font-bold underline text-amber-900 shrink-0">
@@ -158,8 +159,8 @@ export const AdminDashboard: React.FC = () => {
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-slate-100 flex items-center justify-between">
           <div>
-            <h3 className="font-serif font-bold text-lg text-forest">Recent Customer Orders</h3>
-            <p className="text-xs text-slate-400">Latest transactions from public storefront</p>
+            <h3 className="font-serif font-bold text-lg text-forest">Recent Orders</h3>
+            <p className="text-xs text-slate-400">Latest storefront orders</p>
           </div>
           <Link
             to="/admin/orders"
@@ -193,9 +194,7 @@ export const AdminDashboard: React.FC = () => {
               ) : (
                 recentOrders.map((ord) => (
                   <tr key={ord._id} className="hover:bg-slate-50/80 transition">
-                    <td className="py-4 px-6 font-mono font-bold text-forest">
-                      {ord.orderId}
-                    </td>
+                    <td className="py-4 px-6 font-mono font-bold text-forest">{ord.orderId}</td>
                     <td className="py-4 px-6">
                       <p className="font-bold text-slate-800">{ord.customer.name}</p>
                       <p className="text-[11px] text-slate-400">{ord.customer.mobile}</p>
@@ -207,9 +206,7 @@ export const AdminDashboard: React.FC = () => {
                         {ord.paymentMethod.toUpperCase()} ({ord.paymentStatus})
                       </span>
                     </td>
-                    <td className="py-4 px-6 font-extrabold text-forest">
-                      ₹{ord.pricing.total}
-                    </td>
+                    <td className="py-4 px-6 font-extrabold text-forest">₹{ord.pricing.total}</td>
                     <td className="py-4 px-6">
                       <span className="capitalize font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full text-[11px]">
                         {ord.orderStatus.replace(/_/g, ' ')}
@@ -234,7 +231,6 @@ export const AdminDashboard: React.FC = () => {
           </table>
         </div>
       </div>
-
     </div>
   );
 };

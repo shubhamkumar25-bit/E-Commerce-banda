@@ -9,10 +9,10 @@ export const AboutUs: React.FC = () => {
       
       {/* Hero Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-gradient-to-r from-forest to-forest-dark text-cream p-8 sm:p-16 rounded-3xl relative overflow-hidden shadow-luxury">
+        <div className="bg-forest text-cream p-8 sm:p-14 rounded-3xl relative overflow-hidden border border-forest-dark">
           <div className="relative z-10 max-w-2xl space-y-4">
-            <span className="text-xs font-bold uppercase tracking-widest text-gold">About Jeevan Shaili Ayurveda</span>
-            <h1 className="font-serif text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">About Jeevan Shaili Ayurveda</span>
+            <h1 className="font-serif text-3xl sm:text-5xl font-semibold text-white tracking-tight">
               Traditional Ayurvedic Oral Care for Everyday Life
             </h1>
             <p className="text-cream/80 text-sm sm:text-base leading-relaxed">

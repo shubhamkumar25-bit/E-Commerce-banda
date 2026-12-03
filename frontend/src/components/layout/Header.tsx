@@ -1,23 +1,59 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, MapPin, Menu, Phone, Search, ShoppingBag, Shield, UserRound, X } from 'lucide-react';
+import { ChevronDown, Heart, Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { SITE } from '../../config/site';
 import { api } from '../../services/api';
 import { Category } from '../../types';
 
 const labels = {
-  en: { home: 'Home', shop: 'Shop All', categories: 'Categories', story: 'Our Story', about: 'About Us', ingredients: 'Ingredients', blog: 'Ayurveda Blog', track: 'Track Order', contact: 'Contact', search: 'Search', cart: 'Cart', loading: 'Loading categories…', unavailable: 'Categories unavailable' },
-  hi: { home: 'होम', shop: 'सभी उत्पाद', categories: 'श्रेणियाँ', story: 'हमारी कहानी', about: 'हमारे बारे में', ingredients: 'सामग्री', blog: 'आयुर्वेद ब्लॉग', track: 'ऑर्डर ट्रैक करें', contact: 'संपर्क करें', search: 'खोजें', cart: 'कार्ट', loading: 'श्रेणियाँ लोड हो रही हैं…', unavailable: 'श्रेणियाँ उपलब्ध नहीं हैं' }
+  en: {
+    home: 'Home',
+    shop: 'Shop All',
+    categories: 'Categories',
+    story: 'Our Story',
+    about: 'About Us',
+    ingredients: 'Ingredients',
+    blog: 'Ayurveda Blog',
+    track: 'Track Order',
+    contact: 'Contact',
+    search: 'Search Ayurvedic products…',
+    searchBtn: 'Search',
+    cart: 'Cart',
+    wishlist: 'Wishlist',
+    account: 'Account',
+    loading: 'Loading categories…',
+    unavailable: 'Categories unavailable'
+  },
+  hi: {
+    home: 'होम',
+    shop: 'सभी उत्पाद',
+    categories: 'श्रेणियाँ',
+    story: 'हमारी कहानी',
+    about: 'हमारे बारे में',
+    ingredients: 'सामग्री',
+    blog: 'आयुर्वेद ब्लॉग',
+    track: 'ऑर्डर ट्रैक',
+    contact: 'संपर्क',
+    search: 'आयुर्वेदिक उत्पाद खोजें…',
+    searchBtn: 'खोजें',
+    cart: 'कार्ट',
+    wishlist: 'विशलिस्ट',
+    account: 'मेरा खाता',
+    loading: 'श्रेणियाँ लोड हो रही हैं…',
+    unavailable: 'श्रेणियाँ उपलब्ध नहीं हैं'
+  }
 } as const;
 
 export const Header: React.FC = () => {
   const { totalItems } = useCart();
+  const { customer, wishlistIds } = useAuth();
   const { language, setLanguage } = useLanguage();
   const text = labels[language];
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
@@ -74,23 +110,24 @@ export const Header: React.FC = () => {
     if (!searchQuery.trim()) return;
     navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
     setSearchQuery('');
-    setSearchOpen(false);
+    setMobileSearchOpen(false);
     setMobileMenuOpen(false);
   };
 
   const isActive = (path: string) => path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
+  const firstName = customer?.name?.split(' ')[0];
 
   const categoryMenu = (mobile = false) => (
-    <div className={mobile ? 'mt-1 rounded-xl border-l border-cream pl-2' : 'absolute left-0 top-full mt-3 w-72 rounded-2xl border border-cream-dark bg-white p-2 shadow-xl'}>
-      {categoriesLoading && <p className="px-4 py-3 text-xs text-slate-500">{text.loading}</p>}
+    <div className={mobile ? 'mt-1 space-y-0.5 rounded-xl border-l-2 border-[#829B78]/40 pl-3' : 'absolute left-0 top-full mt-2 w-64 rounded-2xl border border-[#E5DFD0] bg-white p-2 shadow-luxury z-50'}>
+      {categoriesLoading && <p className="px-4 py-3 text-xs text-charcoal-muted">{text.loading}</p>}
       {!categoriesLoading && categoriesError && <p className="px-4 py-3 text-xs text-red-600">{text.unavailable}</p>}
-      {!categoriesLoading && !categoriesError && categories.length === 0 && <p className="px-4 py-3 text-xs text-slate-500">{text.unavailable}</p>}
+      {!categoriesLoading && !categoriesError && categories.length === 0 && <p className="px-4 py-3 text-xs text-charcoal-muted">{text.unavailable}</p>}
       {!categoriesLoading && !categoriesError && categories.map((category) => (
         <button
           key={category._id}
           type="button"
           onClick={() => goToCategory(category.slug)}
-          className="block w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-cream hover:text-forest"
+          className="block w-full rounded-xl px-4 py-2.5 text-left text-xs font-semibold text-[#26352C] transition hover:bg-[#FAF8F0] hover:text-[#174D35]"
         >
           {categoryName(category)}
         </button>
@@ -99,84 +136,242 @@ export const Header: React.FC = () => {
   );
 
   return (
-    <header className="sticky top-0 z-50 border-b border-cream-dark bg-white/95 backdrop-blur-md">
-      <div className="hidden bg-cream-light py-2 text-xs text-forest/80 lg:block">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-6 xl:px-10">
-          <div className="flex items-center gap-6">
-            <span className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-gold" />{SITE.location}</span>
-            <a href={`tel:${SITE.phone}`} className="flex items-center gap-1.5 hover:text-gold"><Phone className="h-3.5 w-3.5 text-gold" />Helpline: {SITE.phoneDisplay}</a>
+    <header className="sticky top-0 z-50 border-b border-[#E5DFD0] bg-white shadow-sm">
+      {/* Row 1: Logo (Reserved Width) | Centered Search (Desktop) | Action Icons */}
+      <div className="mx-auto max-w-[1440px] px-3 sm:px-6 xl:px-10">
+        <div className="flex lg:grid lg:grid-cols-[minmax(250px,auto)_minmax(260px,480px)_auto] items-center justify-between gap-2 sm:gap-4 lg:gap-8 py-2.5 sm:py-3">
+          {/* Brand Logo Group */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              className="rounded-xl p-1.5 sm:p-2 text-[#174D35] lg:hidden hover:bg-[#FAF8F0] transition shrink-0"
+              aria-label="Toggle navigation"
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+
+            <Link to="/" className="flex items-center gap-2 sm:gap-3 min-w-0" onClick={() => setMobileMenuOpen(false)}>
+              <img
+                src="/jeevan-shaili-logo.png"
+                alt="Jeevan Shaili Ayurveda logo"
+                className="h-8 w-8 object-contain sm:h-12 sm:w-12 shrink-0"
+              />
+              <div className="leading-none min-w-0">
+                <span className="block font-serif text-[13px] sm:text-base lg:text-lg font-bold uppercase tracking-[0.03em] text-[#174D35] md:whitespace-nowrap">
+                  <span className="md:hidden">Jeevan Shaili</span>
+                  <span className="hidden md:inline">Jeevan Shaili Ayurveda</span>
+                </span>
+                <span className="mt-0.5 sm:mt-1 block text-[9px] sm:text-[11px] italic text-[#4E5F54] tracking-wide md:whitespace-nowrap">
+                  <span className="md:hidden font-normal not-italic uppercase tracking-[0.14em] text-[#5D7554]">Ayurveda</span>
+                  <span className="hidden md:inline">Live Healthy… Naturally…</span>
+                </span>
+              </div>
+            </Link>
           </div>
-          <Link to="/admin/login" className="flex items-center gap-1 hover:text-forest"><Shield className="h-3.5 w-3.5 text-gold" />Admin Portal</Link>
+
+          {/* Desktop Centered Search Bar */}
+          <form onSubmit={handleSearchSubmit} className="relative hidden lg:flex w-full items-center">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder={text.search}
+              aria-label={text.searchBtn}
+              className="w-full rounded-full border border-[#DFD8C8] bg-[#FAF8F0] py-2.5 pl-5 pr-11 text-xs sm:text-sm text-[#26352C] placeholder:text-[#4E5F54]/70 outline-none transition focus:border-[#174D35] focus:bg-white"
+            />
+            <button
+              type="submit"
+              aria-label={text.searchBtn}
+              className="absolute right-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-[#174D35] text-white hover:bg-[#103A29] transition"
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
+          </form>
+
+          {/* Right Action Icons Group */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((open) => !open)}
+              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[#E5DFD0] bg-[#FAF8F0] text-[#174D35] lg:hidden transition"
+              aria-label={text.searchBtn}
+            >
+              <Search className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
+              className="h-8 sm:h-9 rounded-full border border-[#DFD8C8] bg-[#FAF8F0] px-2 sm:px-3 text-[10px] sm:text-[11px] font-semibold text-[#174D35] hover:border-[#174D35] transition whitespace-nowrap"
+              aria-label="Change language"
+            >
+              {language === 'en' ? 'हिंदी' : 'EN'}
+            </button>
+
+            <Link
+              to="/account?tab=wishlist"
+              className="relative hidden sm:flex h-9 w-9 items-center justify-center rounded-full border border-[#E5DFD0] bg-[#FAF8F0] text-[#174D35] hover:border-[#829B78] hover:bg-white transition"
+              aria-label={text.wishlist}
+              title={text.wishlist}
+            >
+              <Heart className="h-4 w-4 stroke-[1.75]" />
+              {wishlistIds.length > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C5A45B] px-1 text-[9px] font-bold text-[#103A29]">
+                  {wishlistIds.length}
+                </span>
+              )}
+            </Link>
+
+            <Link
+              to="/account"
+              className="hidden sm:flex h-9 items-center gap-1.5 rounded-full border border-[#E5DFD0] bg-[#FAF8F0] px-3 text-[#174D35] hover:border-[#829B78] hover:bg-white transition"
+              aria-label={text.account}
+            >
+              <UserRound className="h-4 w-4 stroke-[1.75]" />
+              <span className="text-xs font-semibold max-w-[76px] truncate">
+                {firstName ? firstName : text.account}
+              </span>
+            </Link>
+
+            <Link
+              to="/cart"
+              className="relative flex h-8 sm:h-9 items-center gap-1.5 sm:gap-2 rounded-full bg-[#174D35] px-2.5 sm:px-3.5 text-white hover:bg-[#103A29] transition"
+              aria-label={text.cart}
+            >
+              <ShoppingBag className="h-4 w-4 text-[#C5A45B] stroke-[1.75]" />
+              <span className="hidden sm:inline text-xs font-semibold">{text.cart}</span>
+              <span className="flex h-4 min-w-4 sm:h-5 sm:min-w-5 items-center justify-center rounded-full bg-[#C5A45B] px-1 text-[10px] font-bold text-[#103A29]">
+                {totalItems}
+              </span>
+            </Link>
+          </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 xl:px-10">
-        <div className="flex min-h-[76px] items-center gap-3 lg:gap-6">
-          <button type="button" onClick={() => setMobileMenuOpen((open) => !open)} className="rounded-lg p-2 text-forest xl:hidden" aria-label="Toggle navigation">
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
-
-          <Link to="/" className="flex shrink-0 items-center gap-2.5" onClick={() => setMobileMenuOpen(false)}>
-            <img src="/jeevan-shaili-logo.png" alt="Jeevan Shaili Ayurveda logo" className="h-10 w-10 object-contain sm:h-12 sm:w-12" />
-            <span className="font-serif text-[clamp(0.78rem,1.8vw,1.45rem)] font-bold leading-tight tracking-[0.04em] text-forest">
-              <span className="sm:hidden">Jeevan Shaili<br />Ayurveda</span>
-              <span className="hidden whitespace-nowrap sm:inline">Jeevan Shaili Ayurveda</span>
-            </span>
-          </Link>
-
-          <nav className="ml-auto hidden min-w-0 items-center gap-3 xl:flex xl:gap-4">
+      {/* Row 2: Dedicated Centered Desktop Navigation Bar (Zero Overlap at 1366/1440/1920px) */}
+      <div className="hidden lg:block border-t border-[#EAE4D3] bg-[#FAF8F0]/85">
+        <div className="mx-auto max-w-[1440px] px-6 xl:px-10">
+          <nav className="flex h-11 items-center justify-center gap-6 xl:gap-9" aria-label="Primary navigation">
             {navLinks.slice(0, 2).map((link) => (
-              <Link key={link.key} to={link.path} className={`whitespace-nowrap border-b-2 py-2 text-[13px] font-semibold ${isActive(link.path) ? 'border-gold text-forest' : 'border-transparent text-slate-700 hover:text-forest'}`}>
+              <Link
+                key={link.key}
+                to={link.path}
+                className={`whitespace-nowrap border-b-2 py-2.5 text-[13px] font-medium tracking-wide transition ${
+                  isActive(link.path)
+                    ? 'border-[#174D35] text-[#174D35] font-semibold'
+                    : 'border-transparent text-[#26352C] hover:text-[#174D35]'
+                }`}
+              >
                 {text[link.key]}
               </Link>
             ))}
+
             <div ref={categoriesRef} className="relative">
-              <button type="button" onClick={() => setCategoriesOpen((open) => !open)} className="flex items-center gap-1 whitespace-nowrap border-b-2 border-transparent py-2 text-[13px] font-semibold text-slate-700 hover:text-forest" aria-expanded={categoriesOpen}>
-                {text.categories}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${categoriesOpen ? 'rotate-180' : ''}`} />
+              <button
+                type="button"
+                onClick={() => setCategoriesOpen((open) => !open)}
+                className="flex items-center gap-1 whitespace-nowrap border-b-2 border-transparent py-2.5 text-[13px] font-medium tracking-wide text-[#26352C] hover:text-[#174D35] transition"
+                aria-expanded={categoriesOpen}
+              >
+                <span>{text.categories}</span>
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${categoriesOpen ? 'rotate-180' : ''}`} />
               </button>
               {categoriesOpen && categoryMenu()}
             </div>
+
             {navLinks.slice(2).map((link) => (
-              <Link key={link.key} to={link.path} className={`whitespace-nowrap border-b-2 py-2 text-[13px] font-semibold ${isActive(link.path) ? 'border-gold text-forest' : 'border-transparent text-slate-700 hover:text-forest'}`}>
+              <Link
+                key={link.key}
+                to={link.path}
+                className={`whitespace-nowrap border-b-2 py-2.5 text-[13px] font-medium tracking-wide transition ${
+                  isActive(link.path)
+                    ? 'border-[#174D35] text-[#174D35] font-semibold'
+                    : 'border-transparent text-[#26352C] hover:text-[#174D35]'
+                }`}
+              >
                 {text[link.key]}
               </Link>
             ))}
           </nav>
-
-          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 xl:ml-3">
-            <button type="button" onClick={() => setSearchOpen((open) => !open)} className="rounded-full p-2.5 text-slate-700 hover:bg-cream hover:text-forest" aria-label={text.search}><Search className="h-5 w-5" /></button>
-            <button type="button" onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')} className="rounded-full border border-cream-dark px-2.5 py-1.5 text-[11px] font-bold text-forest" aria-label="Change language">
-              {language === 'en' ? 'हिंदी' : 'EN'}
-            </button>
-            <Link to="/account" className="hidden rounded-full p-2.5 text-slate-700 hover:bg-cream hover:text-forest sm:inline-flex" aria-label="Customer account">
-              <UserRound className="h-5 w-5" />
-            </Link>
-            <Link to="/cart" className="relative rounded-full bg-forest p-2.5 text-white hover:bg-forest-dark" aria-label={text.cart}>
-              <ShoppingBag className="h-5 w-5 text-gold" />
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-extrabold text-forest-dark">{totalItems}</span>
-            </Link>
-          </div>
         </div>
       </div>
 
-      {searchOpen && (
-        <div className="border-t border-cream-dark bg-cream px-4 py-3">
-          <form onSubmit={handleSearchSubmit} className="mx-auto flex max-w-2xl gap-2">
-            <input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={text.search} className="min-w-0 flex-1 rounded-full border border-cream-dark bg-white px-4 py-2.5 text-sm text-forest outline-none focus:border-gold" />
-            <button type="submit" className="rounded-full bg-forest px-5 py-2 text-xs font-bold uppercase text-white">{text.search}</button>
+      {/* Mobile Expandable Search */}
+      {mobileSearchOpen && (
+        <div className="border-t border-[#E5DFD0] bg-[#FAF8F0] px-4 py-3 lg:hidden">
+          <form onSubmit={handleSearchSubmit} className="mx-auto flex max-w-xl gap-2">
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder={text.search}
+              className="min-w-0 flex-1 rounded-full border border-[#DFD8C8] bg-white px-4 py-2 text-xs text-[#26352C] outline-none focus:border-[#174D35]"
+            />
+            <button type="submit" className="rounded-full bg-[#174D35] px-5 py-2 text-xs font-semibold text-white">
+              {text.searchBtn}
+            </button>
           </form>
         </div>
       )}
 
+      {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="border-t border-cream-dark bg-white px-5 py-4 shadow-xl lg:hidden">
-          <div className="mb-3 border-b border-cream pb-3 text-xs text-forest">{SITE.location}<br />{SITE.phoneDisplay}</div>
+        <div className="border-t border-[#E5DFD0] bg-white px-5 py-4 shadow-luxury lg:hidden max-h-[82vh] overflow-y-auto">
+          <div className="mb-3 border-b border-[#E5DFD0] pb-3 text-xs text-[#4E5F54] flex items-center justify-between gap-2">
+            <span>{SITE.phoneDisplay}</span>
+            <Link to="/admin/login" onClick={() => setMobileMenuOpen(false)} className="font-semibold text-[#174D35] hover:underline">
+              Admin Portal
+            </Link>
+          </div>
           <div className="space-y-1">
-            {navLinks.slice(0, 2).map((link) => <Link key={link.key} to={link.path} onClick={() => setMobileMenuOpen(false)} className="block rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-cream">{text[link.key]}</Link>)}
-            <button type="button" onClick={() => setCategoriesOpen((open) => !open)} className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-cream">{text.categories}<ChevronDown className={`h-4 w-4 ${categoriesOpen ? 'rotate-180' : ''}`} /></button>
+            {navLinks.slice(0, 2).map((link) => (
+              <Link
+                key={link.key}
+                to={link.path}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`block rounded-xl px-3 py-2.5 text-sm font-medium ${isActive(link.path) ? 'bg-[#FAF8F0] text-[#174D35] font-semibold' : 'text-[#26352C] hover:bg-[#FAF8F0]'}`}
+              >
+                {text[link.key]}
+              </Link>
+            ))}
+            <button
+              type="button"
+              onClick={() => setCategoriesOpen((open) => !open)}
+              className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[#26352C] hover:bg-[#FAF8F0]"
+            >
+              {text.categories}
+              <ChevronDown className={`h-4 w-4 transition-transform ${categoriesOpen ? 'rotate-180' : ''}`} />
+            </button>
             {categoriesOpen && categoryMenu(true)}
-            {navLinks.slice(2).map((link) => <Link key={link.key} to={link.path} onClick={() => setMobileMenuOpen(false)} className="block rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-cream">{text[link.key]}</Link>)}
-            <Link to="/account" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-cream"><UserRound className="h-4 w-4" />Customer account</Link>
+            {navLinks.slice(2).map((link) => (
+              <Link
+                key={link.key}
+                to={link.path}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`block rounded-xl px-3 py-2.5 text-sm font-medium ${isActive(link.path) ? 'bg-[#FAF8F0] text-[#174D35] font-semibold' : 'text-[#26352C] hover:bg-[#FAF8F0]'}`}
+              >
+                {text[link.key]}
+              </Link>
+            ))}
+            <div className="pt-3 mt-2 border-t border-[#E5DFD0] grid grid-cols-2 gap-2">
+              <Link
+                to="/account"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-2 rounded-xl bg-[#FAF8F0] px-3 py-2.5 text-xs font-semibold text-[#174D35]"
+              >
+                <UserRound className="h-4 w-4" />
+                {firstName ? firstName : text.account}
+              </Link>
+              <Link
+                to="/account?tab=wishlist"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-2 rounded-xl bg-[#FAF8F0] px-3 py-2.5 text-xs font-semibold text-[#174D35]"
+              >
+                <Heart className="h-4 w-4" />
+                {text.wishlist} ({wishlistIds.length})
+              </Link>
+            </div>
           </div>
         </div>
       )}

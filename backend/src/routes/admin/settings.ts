@@ -1,7 +1,24 @@
 import { Router, Request, Response } from 'express';
 import { WebsiteSettings } from '../../models/WebsiteSettings';
+import { isCloudinaryConfigured } from '../../config/cloudinary';
 
 const router = Router();
+
+// GET /api/admin/settings/integrations — Safe boolean readiness flags (never exposes secrets)
+router.get('/integrations', (_req: Request, res: Response): void => {
+  const rpId = process.env.RAZORPAY_KEY_ID?.trim() || '';
+  const rpSecret = process.env.RAZORPAY_KEY_SECRET?.trim() || '';
+  const rpWebhook = process.env.RAZORPAY_WEBHOOK_SECRET?.trim() || '';
+  res.json({
+    success: true,
+    data: {
+      razorpayConfigured: Boolean(rpId && rpSecret && !rpId.includes('placeholder') && !rpSecret.includes('placeholder')),
+      razorpayWebhookConfigured: Boolean(rpWebhook && !rpWebhook.includes('placeholder')),
+      cloudinaryConfigured: isCloudinaryConfigured(),
+      emailResetConfigured: Boolean(process.env.RESEND_API_KEY?.trim())
+    }
+  });
+});
 
 // GET /api/admin/settings
 router.get('/', async (req: Request, res: Response): Promise<void> => {

@@ -70,6 +70,19 @@ export interface OrderItem {
   volume: string;
 }
 
+export type OrderStatus =
+  | 'placed'
+  | 'confirmed'
+  | 'processing'
+  | 'packed'
+  | 'shipped'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled'
+  | 'return_requested'
+  | 'returned'
+  | 'refunded';
+
 export interface Order {
   _id: string;
   orderId: string;
@@ -100,7 +113,7 @@ export interface Order {
   paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
-  orderStatus: 'placed' | 'confirmed' | 'processing' | 'shipped' | 'out_for_delivery' | 'delivered' | 'cancelled' | 'return_requested' | 'returned' | 'refunded';
+  orderStatus: OrderStatus;
   trackingNumber?: string;
   courierName?: string;
   statusHistory: {
@@ -110,6 +123,8 @@ export interface Order {
   }[];
   estimatedDelivery?: string;
   notes?: string;
+  cancellationReason?: string;
+  returnReason?: string;
   createdAt: string;
 }
 
@@ -159,4 +174,27 @@ export interface AdminUser {
   email: string;
   role: string;
   lastLogin?: string;
+}
+
+export interface CustomerAddress {
+  _id?: string;
+  label?: string;
+  recipientName?: string;
+  mobile?: string;
+  house: string;
+  street: string;
+  landmark?: string;
+  city: string;
+  state: string;
+  pincode: string;
+  isDefault: boolean;
+}
+
+export interface CustomerUser {
+  id: string;
+  name: string;
+  email: string;
+  mobile: string;
+  addresses: CustomerAddress[];
+  wishlist: Product[] | string[];
 }

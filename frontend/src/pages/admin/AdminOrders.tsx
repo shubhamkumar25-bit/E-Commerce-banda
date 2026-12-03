@@ -2,13 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   Search,
   Filter,
-  Eye,
-  CheckCircle2,
-  Clock,
-  Truck,
-  RotateCcw,
   X,
-  ExternalLink
+  RotateCcw,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { Order } from '../../types';
@@ -18,6 +15,8 @@ export const AdminOrders: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
   // Status update modal state
@@ -25,17 +24,19 @@ export const AdminOrders: React.FC = () => {
   const [newPaymentStatus, setNewPaymentStatus] = useState('');
   const [courierName, setCourierName] = useState('');
   const [trackingNumber, setTrackingNumber] = useState('');
+  const [estimatedDelivery, setEstimatedDelivery] = useState('');
   const [statusNote, setStatusNote] = useState('');
 
-  const loadOrders = () => {
+  const loadOrders = (targetPage = page) => {
     setLoading(true);
-    const params: Record<string, string> = {};
+    const params: Record<string, string> = { page: String(targetPage), limit: '15' };
     if (statusFilter !== 'all') params.status = statusFilter;
-    if (searchTerm) params.search = searchTerm;
+    if (searchTerm.trim()) params.search = searchTerm.trim();
 
     api.getAdminOrders(params)
       .then((data) => {
         setOrders(data.orders || []);
+        setPages(Math.max(1, data.pages || 1));
         setLoading(false);
       })
       .catch(() => {
@@ -44,15 +45,16 @@ export const AdminOrders: React.FC = () => {
   };
 
   useEffect(() => {
-    loadOrders();
-  }, [statusFilter]);
+    loadOrders(page);
+  }, [statusFilter, page]);
 
   const openOrderModal = (ord: Order) => {
     setSelectedOrder(ord);
     setNewStatus(ord.orderStatus);
     setNewPaymentStatus(ord.paymentStatus);
-    setCourierName(ord.courierName || 'Delhivery');
+    setCourierName(ord.courierName || '');
     setTrackingNumber(ord.trackingNumber || '');
+    setEstimatedDelivery(ord.estimatedDelivery ? ord.estimatedDelivery.slice(0, 10) : '');
     setStatusNote('');
   };
 
@@ -64,55 +66,79 @@ export const AdminOrders: React.FC = () => {
       await api.updateOrderStatus(selectedOrder._id, {
         orderStatus: newStatus,
         paymentStatus: newPaymentStatus,
-        courierName: courierName.trim() || undefined,
-        trackingNumber: trackingNumber.trim() || undefined,
+        courierName: courierName.trim(),
+        trackingNumber: trackingNumber.trim(),
+        estimatedDelivery: estimatedDelivery || null,
         note: statusNote.trim() || undefined
       });
       setSelectedOrder(null);
-      loadOrders();
+      loadOrders(page);
     } catch (err: any) {
       alert(err.message || 'Failed to update order');
     }
   };
 
+  const handleRefund = async () => {
+    if (!selectedOrder) return;
+    const reason = window.prompt('Enter refund reason (optional):') ?? '';
+    try {
+      await api.refundOrder(selectedOrder.orderId, reason);
+      setSelectedOrder(null);
+      loadOrders(page);
+    } catch (err: any) {
+      alert(err.message || 'Failed to process refund');
+    }
+  };
+
   return (
     <div className="space-y-6">
-      
-      {/* Top Header */}
       <div>
         <h1 className="font-serif text-2xl font-bold text-forest">Customer Orders &amp; Fulfillment</h1>
-        <p className="text-xs text-slate-500">Track and dispatch customer parcels from Banda, UP hub</p>
+        <p className="text-xs text-slate-500">Manage order statuses, courier tracking, returns, and refunds</p>
       </div>
 
-      {/* Filter and Search Bar */}
+      {/* Filter & Search Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="relative flex-1 w-full sm:max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && loadOrders()}
-            placeholder="Search by Order ID, Customer name or Mobile..."
-            className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold"
-          />
+        <div className="relative flex-1 w-full sm:max-w-md flex gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); loadOrders(1); } }}
+              placeholder="Search Order ID, Customer name or Mobile..."
+              className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => { setPage(1); loadOrders(1); }}
+            className="px-4 py-2 rounded-xl bg-forest text-cream text-xs font-bold"
+          >
+            Search
+          </button>
         </div>
 
         <div className="flex items-center gap-3 w-full sm:w-auto justify-end text-xs">
           <Filter className="w-4 h-4 text-gold shrink-0" />
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => { setPage(1); setStatusFilter(e.target.value); }}
             className="bg-slate-50 border border-slate-200 text-forest text-xs font-bold rounded-xl px-3 py-2 focus:outline-none focus:border-gold"
           >
             <option value="all">All Statuses</option>
-            <option value="placed">Placed</option>
-            <option value="confirmed">Confirmed</option>
+            <option value="placed">Order Placed</option>
+            <option value="confirmed">Order Confirmed</option>
             <option value="processing">Processing</option>
+            <option value="packed">Packed</option>
             <option value="shipped">Shipped</option>
             <option value="out_for_delivery">Out for Delivery</option>
             <option value="delivered">Delivered</option>
             <option value="cancelled">Cancelled</option>
+            <option value="return_requested">Return Requested</option>
+            <option value="returned">Returned</option>
+            <option value="refunded">Refunded</option>
           </select>
         </div>
       </div>
@@ -126,14 +152,16 @@ export const AdminOrders: React.FC = () => {
                 <th className="py-3 px-6">Order ID</th>
                 <th className="py-3 px-6">Customer &amp; Mobile</th>
                 <th className="py-3 px-6">City / State</th>
-                <th className="py-3 px-6">Payment Method</th>
+                <th className="py-3 px-6">Payment</th>
                 <th className="py-3 px-6">Amount</th>
                 <th className="py-3 px-6">Order Status</th>
                 <th className="py-3 px-6 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium">
-              {orders.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan={7} className="text-center py-10 text-slate-400">Loading orders…</td></tr>
+              ) : orders.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center py-10 text-slate-400">
                     No orders matching your criteria found.
@@ -142,16 +170,12 @@ export const AdminOrders: React.FC = () => {
               ) : (
                 orders.map((ord) => (
                   <tr key={ord._id} className="hover:bg-slate-50/80 transition">
-                    <td className="py-4 px-6 font-mono font-bold text-forest">
-                      {ord.orderId}
-                    </td>
+                    <td className="py-4 px-6 font-mono font-bold text-forest">{ord.orderId}</td>
                     <td className="py-4 px-6">
                       <p className="font-bold text-slate-800">{ord.customer.name}</p>
                       <p className="text-[11px] text-slate-400">{ord.customer.mobile}</p>
                     </td>
-                    <td className="py-4 px-6 text-slate-600">
-                      {ord.shippingAddress.city}, {ord.shippingAddress.state}
-                    </td>
+                    <td className="py-4 px-6 text-slate-600">{ord.shippingAddress.city}, {ord.shippingAddress.state}</td>
                     <td className="py-4 px-6">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                         ord.paymentStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
@@ -159,9 +183,7 @@ export const AdminOrders: React.FC = () => {
                         {ord.paymentMethod.toUpperCase()} ({ord.paymentStatus})
                       </span>
                     </td>
-                    <td className="py-4 px-6 font-extrabold text-forest">
-                      ₹{ord.pricing.total}
-                    </td>
+                    <td className="py-4 px-6 font-extrabold text-forest">₹{ord.pricing.total}</td>
                     <td className="py-4 px-6">
                       <span className="capitalize font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full text-[11px]">
                         {ord.orderStatus.replace(/_/g, ' ')}
@@ -169,6 +191,7 @@ export const AdminOrders: React.FC = () => {
                     </td>
                     <td className="py-4 px-6 text-right">
                       <button
+                        type="button"
                         onClick={() => openOrderModal(ord)}
                         className="bg-forest text-cream font-bold px-3 py-1.5 rounded-lg text-xs hover:bg-forest-dark transition shadow-sm"
                       >
@@ -181,24 +204,36 @@ export const AdminOrders: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        {pages > 1 && (
+          <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span className="text-slate-500">Page {page} of {pages}</span>
+            <div className="flex gap-2">
+              <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="px-3 py-1.5 rounded-lg border border-slate-200 disabled:opacity-40 flex items-center gap-1">
+                <ChevronLeft className="w-3.5 h-3.5" /> Prev
+              </button>
+              <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)} className="px-3 py-1.5 rounded-lg border border-slate-200 disabled:opacity-40 flex items-center gap-1">
+                Next <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Order Details & Status Update Modal */}
       {selectedOrder && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-6">
-            
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-400">Manage Order</span>
                 <h3 className="font-mono font-bold text-lg text-forest">{selectedOrder.orderId}</h3>
               </div>
-              <button onClick={() => setSelectedOrder(null)} className="p-1 text-slate-400 hover:text-slate-600">
+              <button type="button" onClick={() => setSelectedOrder(null)} className="p-1 text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Customer & Address Details */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
               <div>
                 <p className="font-bold text-forest uppercase text-[10px]">Customer Details</p>
@@ -217,7 +252,6 @@ export const AdminOrders: React.FC = () => {
               </div>
             </div>
 
-            {/* Items summary */}
             <div className="space-y-2">
               <p className="font-bold text-forest uppercase text-xs">Ordered Products</p>
               <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-2xl p-3">
@@ -233,9 +267,8 @@ export const AdminOrders: React.FC = () => {
               </div>
             </div>
 
-            {/* Update Form */}
             <form onSubmit={handleUpdateStatus} className="space-y-4 pt-2 border-t border-slate-100 text-xs">
-              <h4 className="font-bold text-forest uppercase tracking-wider">Update Dispatch &amp; Tracking</h4>
+              <h4 className="font-bold text-forest uppercase tracking-wider">Update Status, Tracking &amp; Delivery</h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -246,12 +279,16 @@ export const AdminOrders: React.FC = () => {
                     className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold font-bold"
                   >
                     <option value="placed">Order Placed</option>
-                    <option value="confirmed">Confirmed</option>
+                    <option value="confirmed">Order Confirmed</option>
                     <option value="processing">Processing</option>
+                    <option value="packed">Packed</option>
                     <option value="shipped">Shipped</option>
                     <option value="out_for_delivery">Out for Delivery</option>
                     <option value="delivered">Delivered</option>
                     <option value="cancelled">Cancelled</option>
+                    <option value="return_requested">Return Requested</option>
+                    <option value="returned">Returned</option>
+                    <option value="refunded">Refunded</option>
                   </select>
                 </div>
 
@@ -275,56 +312,75 @@ export const AdminOrders: React.FC = () => {
                     type="text"
                     value={courierName}
                     onChange={(e) => setCourierName(e.target.value)}
-                    placeholder="e.g. Delhivery, BlueDart, DTDC"
+                    placeholder="e.g. India Post, Delhivery, DTDC"
                     className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-forest uppercase mb-1">Courier Tracking / AWB</label>
+                  <label className="block font-bold text-forest uppercase mb-1">Tracking / AWB Number</label>
                   <input
                     type="text"
                     value={trackingNumber}
                     onChange={(e) => setTrackingNumber(e.target.value)}
-                    placeholder="e.g. 12948291048"
+                    placeholder="e.g. AWB129482910"
                     className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold font-mono font-bold"
                   />
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="block font-bold text-forest uppercase mb-1">Internal Note (Optional)</label>
+                <div>
+                  <label className="block font-bold text-forest uppercase mb-1">Estimated Delivery Date</label>
+                  <input
+                    type="date"
+                    value={estimatedDelivery}
+                    onChange={(e) => setEstimatedDelivery(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-forest uppercase mb-1">Status Update Note</label>
                   <input
                     type="text"
                     value={statusNote}
                     onChange={(e) => setStatusNote(e.target.value)}
-                    placeholder="e.g. Dispatched via Banda main post office"
+                    placeholder="Visible in order tracking timeline"
                     className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold"
                   />
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setSelectedOrder(null)}
-                  className="px-5 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="bg-forest hover:bg-forest-dark text-cream font-bold px-6 py-2.5 rounded-xl uppercase tracking-wider transition shadow"
-                >
-                  Save Status Update
-                </button>
+              <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                {selectedOrder.paymentStatus === 'paid' && (
+                  <button
+                    type="button"
+                    onClick={handleRefund}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-red-50 text-red-700 border border-red-200 font-bold hover:bg-red-100 transition"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Process Refund
+                  </button>
+                )}
+
+                <div className="flex gap-3 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrder(null)}
+                    className="px-5 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="bg-forest hover:bg-forest-dark text-cream font-bold px-6 py-2.5 rounded-xl uppercase tracking-wider transition shadow"
+                  >
+                    Save Status Update
+                  </button>
+                </div>
               </div>
             </form>
-
           </div>
         </div>
       )}
-
     </div>
   );
 };
-
