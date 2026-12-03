@@ -2,24 +2,79 @@ import { Router, Request, Response } from 'express';
 import { Order } from '../models/Order';
 import { Product } from '../models/Product';
 import { Coupon } from '../models/Coupon';
+import { Payment } from '../models/Payment';
+import { Cart } from '../models/Cart';
 import { WebsiteSettings } from '../models/WebsiteSettings';
 import { generateOrderId } from '../utils/generateOrderId';
+import { AuthRequest, customerAuth, optionalCustomerAuth } from '../middleware/auth';
+import { isDatabaseConnected } from '../config/database';
 import Razorpay from 'razorpay';
 
 const router = Router();
 
-// POST /api/orders — Place Order (Guest or Registered)
-router.post('/', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { customer, shippingAddress, items, couponCode, paymentMethod } = req.body;
+const restoreOrderStock = async (order: any) => {
+  if (order.stockRestored) return;
+  for (const item of order.items) {
+    if (item.product) {
+      await Product.findByIdAndUpdate(item.product, {
+        $inc: { stock: item.quantity, totalSold: -item.quantity }
+      });
+    }
+  }
+  order.stockRestored = true;
+};
 
-    if (!customer?.name || !customer?.mobile) {
-      res.status(400).json({ success: false, message: 'Customer name and mobile number are required' });
+// POST /api/orders — Place Order (Guest or Authenticated Customer)
+router.post('/', optionalCustomerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+  const deductedItems: Array<{ productId: any; quantity: number }> = [];
+
+  try {
+    if (!isDatabaseConnected()) {
+      res.status(503).json({ success: false, message: 'Database connection unavailable.' });
       return;
     }
 
-    if (!shippingAddress?.house || !shippingAddress?.street || !shippingAddress?.city || !shippingAddress?.state || !shippingAddress?.pincode) {
+    const { customer, shippingAddress, items, couponCode, paymentMethod, idempotencyKey, cartId } = req.body;
+
+    // Duplicate order submission guard via idempotencyKey
+    const cleanIdempotencyKey = typeof idempotencyKey === 'string' && idempotencyKey.trim().length >= 8
+      ? idempotencyKey.trim()
+      : undefined;
+    if (cleanIdempotencyKey) {
+      const existingOrder = await Order.findOne({ idempotencyKey: cleanIdempotencyKey });
+      if (existingOrder) {
+        res.status(200).json({
+          success: true,
+          message: 'Order already processed',
+          duplicate: true,
+          data: {
+            orderId: existingOrder.orderId,
+            _id: existingOrder._id,
+            total: existingOrder.pricing.total,
+            paymentMethod: existingOrder.paymentMethod,
+            razorpayOrderId: existingOrder.razorpayOrderId,
+            razorpayKeyId: existingOrder.paymentMethod === 'razorpay' ? process.env.RAZORPAY_KEY_ID : undefined
+          }
+        });
+        return;
+      }
+    }
+
+    if (!customer?.name?.trim() || !customer?.mobile?.trim()) {
+      res.status(400).json({ success: false, message: 'Customer name and mobile number are required' });
+      return;
+    }
+    if (!/^\d{10}$/.test(customer.mobile.trim())) {
+      res.status(400).json({ success: false, message: 'Please provide a valid 10-digit mobile number' });
+      return;
+    }
+
+    if (!shippingAddress?.house?.trim() || !shippingAddress?.street?.trim() || !shippingAddress?.city?.trim() || !shippingAddress?.state?.trim() || !shippingAddress?.pincode?.trim()) {
       res.status(400).json({ success: false, message: 'Complete delivery address with PIN code is required' });
+      return;
+    }
+    if (!/^\d{6}$/.test(shippingAddress.pincode.trim())) {
+      res.status(400).json({ success: false, message: 'Please provide a valid 6-digit Indian PIN code' });
       return;
     }
 
@@ -42,35 +97,74 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
       }
     }
 
-    // Backend validation of items, prices, and stock from MongoDB
-    let subtotal = 0;
-    const validatedItems = [];
-
+    // Merge duplicate productIds in items array
+    const mergedItemMap = new Map<string, { name?: string; quantity: number }>();
     for (const item of items) {
-      const product = await Product.findById(item.productId || item._id);
+      const pid = String(item.productId || item._id || '').trim();
+      const qty = Number(item.quantity);
+      if (!pid || !Number.isInteger(qty) || qty < 1) {
+        res.status(400).json({ success: false, message: 'Invalid product or quantity in order items.' });
+        return;
+      }
+      const prev = mergedItemMap.get(pid);
+      mergedItemMap.set(pid, {
+        name: item.name || prev?.name,
+        quantity: (prev?.quantity || 0) + qty
+      });
+    }
+
+    // Backend validation of items, prices, and atomic stock deduction
+    let mrpTotal = 0;
+    let subtotal = 0;
+    const validatedItems: any[] = [];
+
+    for (const [productId, reqItem] of mergedItemMap.entries()) {
+      const product = await Product.findById(productId);
       if (!product || !product.isActive) {
-        res.status(400).json({ success: false, message: `Product "${item.name || 'Selected item'}" is unavailable or discontinued.` });
+        // Rollback any previously deducted stock
+        for (const d of deductedItems) {
+          await Product.findByIdAndUpdate(d.productId, { $inc: { stock: d.quantity, totalSold: -d.quantity } });
+        }
+        res.status(400).json({ success: false, message: `Product "${reqItem.name || 'Selected item'}" is unavailable or discontinued.` });
         return;
       }
 
-      const reqQuantity = Number(item.quantity) || 1;
       if (product.price <= 0) {
+        for (const d of deductedItems) {
+          await Product.findByIdAndUpdate(d.productId, { $inc: { stock: d.quantity, totalSold: -d.quantity } });
+        }
         res.status(409).json({
           success: false,
           message: `Pricing has not been configured for "${product.name}". Please contact the store before ordering.`
         });
         return;
       }
-      if (product.stock < reqQuantity) {
-        res.status(400).json({
+
+      // Atomic stock check & decrement
+      const reservedProduct = await Product.findOneAndUpdate(
+        { _id: product._id, isActive: true, stock: { $gte: reqItem.quantity } },
+        { $inc: { stock: -reqItem.quantity, totalSold: reqItem.quantity } },
+        { new: true }
+      );
+
+      if (!reservedProduct) {
+        for (const d of deductedItems) {
+          await Product.findByIdAndUpdate(d.productId, { $inc: { stock: d.quantity, totalSold: -d.quantity } });
+        }
+        res.status(409).json({
           success: false,
           message: `Insufficient stock for "${product.name}". Only ${product.stock} units remaining.`
         });
         return;
       }
 
-      const currentPrice = (product.salePrice && product.salePrice > 0) ? product.salePrice : product.price;
-      subtotal += currentPrice * reqQuantity;
+      deductedItems.push({ productId: product._id, quantity: reqItem.quantity });
+
+      const currentPrice = (product.salePrice && product.salePrice > 0 && product.salePrice < product.price)
+        ? product.salePrice
+        : product.price;
+      mrpTotal += product.price * reqItem.quantity;
+      subtotal += currentPrice * reqItem.quantity;
 
       validatedItems.push({
         product: product._id,
@@ -78,32 +172,51 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
         image: product.images[0] || '',
         price: product.price,
         salePrice: product.salePrice,
-        quantity: reqQuantity,
+        quantity: reqItem.quantity,
         volume: product.volume || '100 g'
       });
     }
 
+    const itemLevelDiscount = Math.max(0, mrpTotal - subtotal);
+
     // Validate Coupon
     let couponDiscount = 0;
     let appliedCoupon = null;
-    if (couponCode && couponCode.trim()) {
+    if (couponCode && typeof couponCode === 'string' && couponCode.trim()) {
       appliedCoupon = await Coupon.findOne({ code: couponCode.trim().toUpperCase(), isActive: true });
-      if (appliedCoupon) {
-        const now = new Date();
-        const isExpired = appliedCoupon.expiryDate && new Date(appliedCoupon.expiryDate) < now;
-        const isLimitReached = appliedCoupon.usageLimit && appliedCoupon.usedCount >= appliedCoupon.usageLimit;
-        const isMinMet = subtotal >= (appliedCoupon.minOrderValue || 0);
-
-        if (!isExpired && !isLimitReached && isMinMet) {
-          if (appliedCoupon.type === 'percentage') {
-            couponDiscount = Math.round((subtotal * appliedCoupon.value) / 100);
-            if (appliedCoupon.maxDiscount && couponDiscount > appliedCoupon.maxDiscount) {
-              couponDiscount = appliedCoupon.maxDiscount;
-            }
-          } else {
-            couponDiscount = Math.min(appliedCoupon.value, subtotal);
-          }
+      if (!appliedCoupon) {
+        for (const d of deductedItems) {
+          await Product.findByIdAndUpdate(d.productId, { $inc: { stock: d.quantity, totalSold: -d.quantity } });
         }
+        res.status(400).json({ success: false, message: `Coupon "${couponCode.trim().toUpperCase()}" is invalid or inactive.` });
+        return;
+      }
+
+      const now = new Date();
+      const isExpired = appliedCoupon.expiryDate && new Date(appliedCoupon.expiryDate) < now;
+      const isLimitReached = appliedCoupon.usageLimit && appliedCoupon.usedCount >= appliedCoupon.usageLimit;
+      const isMinMet = subtotal >= (appliedCoupon.minOrderValue || 0);
+
+      if (isExpired || isLimitReached || !isMinMet) {
+        for (const d of deductedItems) {
+          await Product.findByIdAndUpdate(d.productId, { $inc: { stock: d.quantity, totalSold: -d.quantity } });
+        }
+        const reason = isExpired
+          ? 'This coupon has expired.'
+          : isLimitReached
+            ? 'This coupon has reached its usage limit.'
+            : `This coupon requires a minimum order value of ₹${appliedCoupon.minOrderValue}.`;
+        res.status(400).json({ success: false, message: reason });
+        return;
+      }
+
+      if (appliedCoupon.type === 'percentage') {
+        couponDiscount = Math.round((subtotal * appliedCoupon.value) / 100);
+        if (appliedCoupon.maxDiscount && couponDiscount > appliedCoupon.maxDiscount) {
+          couponDiscount = appliedCoupon.maxDiscount;
+        }
+      } else {
+        couponDiscount = Math.min(appliedCoupon.value, subtotal);
       }
     }
 
@@ -113,12 +226,18 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
       WebsiteSettings.findOne({ key: 'freeShippingMinimum' })
     ]);
     if (!shippingSetting || !freeShippingSetting) {
+      for (const d of deductedItems) {
+        await Product.findByIdAndUpdate(d.productId, { $inc: { stock: d.quantity, totalSold: -d.quantity } });
+      }
       res.status(503).json({ success: false, message: 'Shipping settings have not been configured by the store.' });
       return;
     }
     const standardShipping = Number(shippingSetting.value);
     const freeShippingMin = Number(freeShippingSetting.value);
     if (!Number.isFinite(standardShipping) || standardShipping < 0 || !Number.isFinite(freeShippingMin) || freeShippingMin < 0) {
+      for (const d of deductedItems) {
+        await Product.findByIdAndUpdate(d.productId, { $inc: { stock: d.quantity, totalSold: -d.quantity } });
+      }
       res.status(503).json({ success: false, message: 'Store shipping settings are invalid. Please contact the store.' });
       return;
     }
@@ -134,7 +253,10 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
       const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
 
       if (!keyId || !keySecret || keyId.includes('placeholder') || keySecret.includes('placeholder')) {
-        res.status(503).json({ success: false, message: 'Online payments are not configured. Please contact the store.' });
+        for (const d of deductedItems) {
+          await Product.findByIdAndUpdate(d.productId, { $inc: { stock: d.quantity, totalSold: -d.quantity } });
+        }
+        res.status(503).json({ success: false, message: 'Online payments are not configured (set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in backend/.env).' });
         return;
       }
 
@@ -146,25 +268,29 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
           receipt: orderId,
           notes: {
             orderId,
-            customerName: customer.name,
-            customerMobile: customer.mobile
+            customerName: customer.name.trim(),
+            customerMobile: customer.mobile.trim()
           }
         });
         razorpayOrderId = rpOrder.id;
       } catch (rpErr: any) {
+        for (const d of deductedItems) {
+          await Product.findByIdAndUpdate(d.productId, { $inc: { stock: d.quantity, totalSold: -d.quantity } });
+        }
         console.error('Razorpay order creation error:', rpErr);
         res.status(500).json({ success: false, message: 'Payment gateway initialization failed. Please contact support.' });
         return;
       }
     }
 
-    // Save order in MongoDB
     const order = await Order.create({
       orderId,
+      user: req.user?._id,
+      idempotencyKey: cleanIdempotencyKey,
       customer: {
         name: customer.name.trim(),
         mobile: customer.mobile.trim(),
-        email: customer.email?.trim() || ''
+        email: customer.email?.trim() || req.user?.email || ''
       },
       shippingAddress: {
         house: shippingAddress.house.trim(),
@@ -178,7 +304,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
       items: validatedItems,
       pricing: {
         subtotal,
-        discount: 0,
+        discount: itemLevelDiscount,
         couponDiscount,
         shippingCharge: finalShippingCharge,
         total
@@ -192,21 +318,30 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
         {
           status: 'placed',
           timestamp: new Date(),
-          note: paymentMethod === 'cod' ? 'Order placed via Cash on Delivery' : 'Order placed, awaiting Razorpay payment'
+          note: paymentMethod === 'cod'
+            ? 'Order placed via Cash on Delivery (payment pending until delivery)'
+            : 'Order placed, awaiting Razorpay payment confirmation'
         }
       ],
     });
 
-    // Deduct stock for placed order
-    for (const item of validatedItems) {
-      await Product.findByIdAndUpdate(item.product, {
-        $inc: { stock: -item.quantity, totalSold: item.quantity }
-      });
-    }
+    await Payment.create({
+      order: order._id,
+      orderId: order.orderId,
+      user: req.user?._id,
+      method: paymentMethod,
+      status: 'pending',
+      amount: total,
+      currency: 'INR',
+      razorpayOrderId
+    });
 
-    // Update coupon usage
     if (appliedCoupon && couponDiscount > 0) {
       await Coupon.findByIdAndUpdate(appliedCoupon._id, { $inc: { usedCount: 1 } });
+    }
+
+    if (paymentMethod === 'cod' && typeof cartId === 'string' && cartId.trim()) {
+      await Cart.findOneAndUpdate({ cartId: cartId.trim() }, { $set: { items: [] }, $unset: { couponCode: 1 } });
     }
 
     res.status(201).json({
@@ -218,18 +353,41 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
         total: order.pricing.total,
         paymentMethod: order.paymentMethod,
         razorpayOrderId: order.razorpayOrderId,
-        razorpayKeyId: process.env.RAZORPAY_KEY_ID
+        razorpayKeyId: paymentMethod === 'razorpay' ? process.env.RAZORPAY_KEY_ID : undefined
       }
     });
   } catch (error: any) {
+    for (const d of deductedItems) {
+      await Product.findByIdAndUpdate(d.productId, { $inc: { stock: d.quantity, totalSold: -d.quantity } }).catch(() => {});
+    }
     console.error('Order creation error:', error);
     res.status(500).json({ success: false, message: error.message || 'Server error creating order' });
+  }
+});
+
+// GET /api/orders/my-orders — Authenticated Customer Order History
+router.get('/my-orders', customerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const queryFilters: any[] = [{ user: req.user._id }];
+    if (req.user.email) {
+      queryFilters.push({ 'customer.email': req.user.email.toLowerCase() });
+    }
+
+    const orders = await Order.find({ $or: queryFilters }).sort({ createdAt: -1 });
+    res.json({ success: true, data: orders });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'Unable to load your orders.' });
   }
 });
 
 // POST /api/orders/track — Secure Track My Order
 router.post('/track', async (req: Request, res: Response): Promise<void> => {
   try {
+    if (!isDatabaseConnected()) {
+      res.status(503).json({ success: false, message: 'Database connection unavailable.' });
+      return;
+    }
+
     const { orderId, mobile } = req.body;
     if (!orderId || !mobile) {
       res.status(400).json({ success: false, message: 'Please provide both Order ID and registered Mobile Number' });
@@ -258,18 +416,104 @@ router.post('/track', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
-// GET /api/orders/:orderId (with mobile check)
-router.get('/:orderId', async (req: Request, res: Response): Promise<void> => {
+// POST /api/orders/:orderId/cancel — Customer cancels eligible order
+router.post('/:orderId/cancel', optionalCustomerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { mobile } = req.query;
-    const query: any = { orderId: req.params.orderId.toUpperCase() };
-    if (mobile) {
-      query['customer.mobile'] = (mobile as string).trim();
-    }
-
-    const order = await Order.findOne(query);
+    const { mobile, reason } = req.body;
+    const order = await Order.findOne({ orderId: req.params.orderId.toUpperCase() });
     if (!order) {
       res.status(404).json({ success: false, message: 'Order not found' });
+      return;
+    }
+
+    const isOwner = req.user && (
+      order.user?.toString() === req.user._id.toString() ||
+      (req.user.email && order.customer.email?.toLowerCase() === req.user.email.toLowerCase())
+    );
+    const matchesMobile = mobile && String(mobile).trim() === order.customer.mobile;
+    if (!isOwner && !matchesMobile) {
+      res.status(403).json({ success: false, message: 'Unauthorized to cancel this order' });
+      return;
+    }
+
+    if (!['placed', 'confirmed', 'processing', 'packed'].includes(order.orderStatus)) {
+      res.status(400).json({ success: false, message: `Orders in "${order.orderStatus.replace(/_/g, ' ')}" status cannot be cancelled online. Please contact support.` });
+      return;
+    }
+
+    await restoreOrderStock(order);
+    order.orderStatus = 'cancelled';
+    order.cancellationReason = typeof reason === 'string' ? reason.trim() : 'Cancelled by customer';
+    order.statusHistory.push({
+      status: 'cancelled',
+      timestamp: new Date(),
+      note: order.cancellationReason || 'Cancelled by customer'
+    });
+    await order.save();
+
+    res.json({ success: true, message: 'Order cancelled and inventory restored.', data: order });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'Unable to cancel order' });
+  }
+});
+
+// POST /api/orders/:orderId/return — Customer requests return for delivered order
+router.post('/:orderId/return', optionalCustomerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { mobile, reason } = req.body;
+    const order = await Order.findOne({ orderId: req.params.orderId.toUpperCase() });
+    if (!order) {
+      res.status(404).json({ success: false, message: 'Order not found' });
+      return;
+    }
+
+    const isOwner = req.user && (
+      order.user?.toString() === req.user._id.toString() ||
+      (req.user.email && order.customer.email?.toLowerCase() === req.user.email.toLowerCase())
+    );
+    const matchesMobile = mobile && String(mobile).trim() === order.customer.mobile;
+    if (!isOwner && !matchesMobile) {
+      res.status(403).json({ success: false, message: 'Unauthorized to request return for this order' });
+      return;
+    }
+
+    if (order.orderStatus !== 'delivered') {
+      res.status(400).json({ success: false, message: 'Only delivered orders are eligible for return requests.' });
+      return;
+    }
+
+    order.orderStatus = 'return_requested';
+    order.returnReason = typeof reason === 'string' && reason.trim() ? reason.trim() : 'Return requested by customer';
+    order.statusHistory.push({
+      status: 'return_requested',
+      timestamp: new Date(),
+      note: order.returnReason
+    });
+    await order.save();
+
+    res.json({ success: true, message: 'Return request submitted for admin review.', data: order });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'Unable to submit return request' });
+  }
+});
+
+// GET /api/orders/:orderId (protected by owner session or mobile query)
+router.get('/:orderId', optionalCustomerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { mobile } = req.query;
+    const order = await Order.findOne({ orderId: req.params.orderId.toUpperCase() });
+    if (!order) {
+      res.status(404).json({ success: false, message: 'Order not found' });
+      return;
+    }
+
+    const isOwner = req.user && (
+      order.user?.toString() === req.user._id.toString() ||
+      (req.user.email && order.customer.email?.toLowerCase() === req.user.email.toLowerCase())
+    );
+    const matchesMobile = typeof mobile === 'string' && mobile.trim() === order.customer.mobile;
+    if (!isOwner && !matchesMobile) {
+      res.status(403).json({ success: false, message: 'Provide the registered mobile number or sign in to view this order.' });
       return;
     }
 
@@ -280,4 +524,3 @@ router.get('/:orderId', async (req: Request, res: Response): Promise<void> => {
 });
 
 export default router;
-

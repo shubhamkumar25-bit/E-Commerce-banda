@@ -16,6 +16,7 @@ import {
 import { api, resolveImageUrl, resolveProductImage } from '../services/api';
 import { Product, Review } from '../types';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
 import { RatingStars } from '../components/common/RatingStars';
 import { PinCodeChecker } from '../components/common/PinCodeChecker';
 import { ProductCard } from '../components/common/ProductCard';
@@ -25,6 +26,8 @@ export const ProductDetails: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const { isInWishlist, toggleWishlist } = useAuth();
+  const [sharedCopied, setSharedCopied] = useState(false);
 
   const [product, setProduct] = useState<Product | null>(null);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
@@ -138,11 +141,25 @@ export const ProductDetails: React.FC = () => {
   const isJeevanShailiManjan =
     product.slug === 'jeevan-shaili-ayurvedic-dant-manjan'
     || product.name.toLowerCase().includes('jeevan shaili');
-  const productImages = isJeevanShailiManjan
-    ? [resolveProductImage(product.slug)]
-    : product.images?.length > 0
-      ? product.images
-      : ['/images/jeevan-shaili-product.jpeg'];
+  const productImages = product.images?.length > 0
+    ? product.images
+    : [resolveProductImage(product.slug, product.images, product.name)];
+  const wishlisted = isInWishlist(product._id);
+
+  const handleShare = async () => {
+    const shareUrl = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: product.name, url: shareUrl });
+        return;
+      } catch {
+        // fallback to clipboard
+      }
+    }
+    navigator.clipboard?.writeText(shareUrl).catch(() => {});
+    setSharedCopied(true);
+    setTimeout(() => setSharedCopied(false), 2000);
+  };
   const productStructuredData = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -332,19 +349,43 @@ export const ProductDetails: React.FC = () => {
               </button>
             </div>
 
-            {/* Direct Buy Now CTA */}
-            <button
-              type="button"
-              onClick={handleBuyNow}
-              disabled={isOutOfStock}
-              className={`w-full py-4 px-6 rounded-2xl font-extrabold text-xs tracking-wider uppercase flex items-center justify-center gap-2 transition shadow-luxury ${
-                isOutOfStock
-                  ? 'hidden'
-                  : 'bg-forest hover:bg-forest-dark text-cream'
-              }`}
-            >
-              <Zap className="w-4 h-4 text-gold fill-gold" /> Buy Now (Instant Guest Checkout)
-            </button>
+            {/* Direct Buy Now & Wishlist/Share Actions */}
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                disabled={isOutOfStock}
+                className={`flex-1 py-4 px-6 rounded-2xl font-extrabold text-xs tracking-wider uppercase flex items-center justify-center gap-2 transition shadow-luxury ${
+                  isOutOfStock
+                    ? 'hidden'
+                    : 'bg-forest hover:bg-forest-dark text-cream'
+                }`}
+              >
+                <Zap className="w-4 h-4 text-gold fill-gold" /> Buy Now (Instant Checkout)
+              </button>
+              <button
+                type="button"
+                onClick={() => void toggleWishlist(product)}
+                aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+                className={`p-4 rounded-2xl border-2 transition ${
+                  wishlisted
+                    ? 'border-red-300 bg-red-50 text-red-600'
+                    : 'border-cream-dark bg-white text-forest hover:border-forest'
+                }`}
+              >
+                <Heart className={`w-4 h-4 ${wishlisted ? 'fill-red-500 text-red-500' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                aria-label="Share product"
+                title="Copy product link"
+                className="p-4 rounded-2xl border-2 border-cream-dark bg-white text-forest hover:border-forest transition flex items-center gap-1.5 text-xs font-bold"
+              >
+                <Share2 className="w-4 h-4" />
+                {sharedCopied && <span>Copied</span>}
+              </button>
+            </div>
           </div>
 
           {/* Delivery PIN Code Checker */}
@@ -449,11 +490,23 @@ export const ProductDetails: React.FC = () => {
           {activeTab === 'ingredients' && (
             <div className="space-y-6 max-w-4xl">
               <div>
-                <h3 className="font-serif text-xl font-bold text-forest mb-2">Brand-supplied ingredient list</h3>
+                <h3 className="font-serif text-xl font-bold text-forest mb-2">Ayurvedic Ingredients &amp; Botanical Profile</h3>
                 <p className="text-xs text-slate-600">
-                  The names and quantities are provided by the brand. The stated quantities need confirmation against the final manufacturing formula.
+                  The names and quantities are provided by the brand. Follow the directions printed on the product packaging.
                 </p>
               </div>
+              {product.ingredients && product.ingredients.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {product.ingredients.map((ing, idx) => (
+                    <div key={idx} className="rounded-2xl border border-beige-dark bg-beige-light/50 p-4">
+                      <p className="font-bold text-forest text-sm">{ing.name}</p>
+                      {ing.description && (
+                        <p className="text-xs text-slate-600 mt-1 leading-relaxed">{ing.description}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
               <Link to="/ingredients" className="inline-flex items-center gap-2 rounded-full bg-forest px-5 py-3 text-xs font-bold text-white hover:bg-forest-dark">
                 View all 36 listed ingredients
               </Link>

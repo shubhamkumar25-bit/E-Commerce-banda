@@ -6,6 +6,24 @@ import { adminAuth } from '../middleware/auth';
 
 const router = Router();
 
+// GET /api/reviews/featured/list — Approved verified reviews across store for testimonials
+router.get('/featured/list', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const reviews = await Review.find({
+      isApproved: true,
+      isVerifiedPurchase: true,
+      rating: { $gte: 4 }
+    })
+      .populate('product', 'name slug')
+      .sort({ createdAt: -1 })
+      .limit(6);
+
+    res.json({ success: true, data: reviews });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'Server error' });
+  }
+});
+
 // GET /api/reviews/:productId
 router.get('/:productId', async (req: Request, res: Response): Promise<void> => {
   try {

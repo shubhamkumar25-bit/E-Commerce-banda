@@ -11,11 +11,17 @@ import {
   Star,
   Settings,
   LogOut,
-  ExternalLink
+  ExternalLink,
+  X
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
-export const AdminSidebar: React.FC = () => {
+interface AdminSidebarProps {
+  mobileOpen?: boolean;
+  onClose?: () => void;
+}
+
+export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen = false, onClose }) => {
   const { logout, admin } = useAuth();
   const navigate = useNavigate();
 
@@ -36,32 +42,34 @@ export const AdminSidebar: React.FC = () => {
     { name: 'Store Settings', path: '/admin/settings', icon: Settings },
   ];
 
-  return (
-    <aside className="w-64 bg-forest-dark text-cream flex flex-col h-screen sticky top-0 border-r border-gold/20 shrink-0">
-      
-      {/* Brand Header */}
+  const sidebarContent = (
+    <aside className="w-64 bg-forest-dark text-cream flex flex-col h-full border-r border-gold/20 shrink-0">
       <div className="p-6 border-b border-cream/10 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <img src="/jeevan-shaili-logo.png" alt="Jeevan Shaili Ayurveda emblem" className="w-9 h-9 object-contain" />
           <div>
-            <h2 className="font-serif font-bold text-white tracking-wide text-sm">Jeevan Shaili Ayurveda</h2>
+            <h2 className="font-serif font-bold text-white tracking-wide text-sm">Jeevan Shaili</h2>
             <p className="text-[10px] text-gold uppercase tracking-widest font-semibold">Admin CMS</p>
           </div>
         </div>
+        {onClose && (
+          <button type="button" onClick={onClose} className="lg:hidden p-1 text-cream/70 hover:text-white" aria-label="Close menu">
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
-      {/* Admin User Info */}
       <div className="px-6 py-3 bg-forest/40 border-b border-cream/10 text-xs">
         <p className="text-white font-bold truncate">{admin?.name || 'Administrator'}</p>
         <p className="text-[10px] text-gold truncate">{admin?.email || 'jeevanshailipvtltd@gmail.com'}</p>
       </div>
 
-      {/* Nav Menu */}
       <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
         {menuItems.map((item) => (
           <NavLink
             key={item.name}
             to={item.path}
+            onClick={onClose}
             className={({ isActive }) =>
               `flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
                 isActive
@@ -76,7 +84,6 @@ export const AdminSidebar: React.FC = () => {
         ))}
       </nav>
 
-      {/* Bottom Footer Actions */}
       <div className="p-4 border-t border-cream/10 space-y-2">
         <a
           href="/"
@@ -89,6 +96,7 @@ export const AdminSidebar: React.FC = () => {
         </a>
 
         <button
+          type="button"
           onClick={handleLogout}
           className="w-full flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-red-300 hover:text-red-100 hover:bg-red-900/40 transition"
         >
@@ -96,7 +104,25 @@ export const AdminSidebar: React.FC = () => {
           <span>Sign Out</span>
         </button>
       </div>
-
     </aside>
+  );
+
+  return (
+    <>
+      <div className="hidden lg:block sticky top-0 h-screen shrink-0">
+        {sidebarContent}
+      </div>
+
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm lg:hidden flex"
+          onClick={onClose}
+        >
+          <div className="h-full" onClick={(e) => e.stopPropagation()}>
+            {sidebarContent}
+          </div>
+        </div>
+      )}
+    </>
   );
 };

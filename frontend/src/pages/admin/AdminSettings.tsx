@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Save, Check, ShieldCheck, MapPin, Phone, Mail } from 'lucide-react';
+import { Save, Check, AlertCircle } from 'lucide-react';
 import { api } from '../../services/api';
 
 export const AdminSettings: React.FC = () => {
@@ -12,6 +12,13 @@ export const AdminSettings: React.FC = () => {
     freeShippingMinimum: '',
     codEnabled: false,
   });
+
+  const [integrations, setIntegrations] = useState<{
+    razorpayConfigured: boolean;
+    razorpayWebhookConfigured: boolean;
+    cloudinaryConfigured: boolean;
+    emailResetConfigured: boolean;
+  } | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -27,6 +34,8 @@ export const AdminSettings: React.FC = () => {
         }));
       }
     }).catch(() => {});
+
+    api.getAdminIntegrationStatus().then(setIntegrations).catch(() => {});
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -171,6 +180,36 @@ export const AdminSettings: React.FC = () => {
         </div>
 
       </form>
+
+      {integrations && (
+        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-sm space-y-4 text-xs">
+          <h3 className="font-serif font-bold text-base text-forest border-b border-slate-100 pb-2">
+            Server Environment Integrations (backend/.env)
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {[
+              { label: 'Razorpay Payment Keys', ok: integrations.razorpayConfigured, hint: 'Set RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET' },
+              { label: 'Razorpay Webhook Secret', ok: integrations.razorpayWebhookConfigured, hint: 'Set RAZORPAY_WEBHOOK_SECRET' },
+              { label: 'Cloudinary Media Storage', ok: integrations.cloudinaryConfigured, hint: 'Optional; falls back to local /uploads' },
+              { label: 'Resend Password Reset Email', ok: integrations.emailResetConfigured, hint: 'Set RESEND_API_KEY for reset emails' }
+            ].map((item) => (
+              <div key={item.label} className="rounded-2xl border border-slate-200 p-4 flex items-start gap-3">
+                {item.ok ? (
+                  <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                )}
+                <div>
+                  <p className="font-bold text-forest">{item.label}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {item.ok ? 'Configured on server' : `Not configured — ${item.hint}`}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
