@@ -10,7 +10,7 @@ export const AnnouncementBar: React.FC = () => {
   const firstName = customer?.name?.split(' ')[0];
 
   return (
-    <div className="bg-[#174D35] text-white py-2 px-4 sm:px-6 xl:px-10 text-[11px] sm:text-xs font-medium border-b border-white/10">
+    <div className="bg-[#103D2A] text-white py-2 px-4 sm:px-6 xl:px-8 text-[11px] sm:text-xs font-medium border-b border-white/10">
       <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4">
         {/* Left Trust Highlights */}
         <div className="flex items-center gap-5 min-w-0">
