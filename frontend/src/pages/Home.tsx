@@ -215,43 +215,14 @@ export const Home: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Side: Prominent Product Jar in Clean White Container + Floating Seal Badge */}
-          <div className="relative mx-auto w-full max-w-[440px] sm:max-w-[520px] lg:col-span-6 min-w-0">
-            <div className="relative rounded-[28px] border border-white/90 bg-white/95 p-5 sm:p-7 shadow-[0_24px_60px_-16px_rgba(16,61,42,0.20)]">
-              {/* Floating Circular Seal Badge */}
-              <div className="absolute -right-2 -top-3 sm:-right-4 sm:-top-4 z-20 flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full bg-[#174D35] text-center text-white shadow-lg border-4 border-[#EDF2E2] ring-1 ring-[#C5A45B]/50">
-                <span className="font-serif text-[12px] sm:text-sm font-semibold leading-tight px-2">
-                  Healthy
-                  <br />
-                  Smile
-                  <br />
-                  Naturally
-                </span>
-              </div>
-
-              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-b from-[#FAF8F0]/60 to-white p-3 sm:p-5">
-                <SafeImage
-                  src={SITE.productImage}
-                  alt="Jeevan Shaili Ayurveda Dant Manjan 100g jar"
-                  className="mx-auto w-full max-w-[440px] aspect-square object-contain drop-shadow-[0_18px_28px_rgba(16,61,42,0.16)]"
-                  fetchPriority="high"
-                />
-              </div>
-
-              <div className="mt-3 pt-3 border-t border-[#E5DFD0] flex items-center justify-between gap-3 px-1">
-                <div>
-                  <p className="font-serif text-base font-bold text-[#174D35]">
-                    Jeevan Shaili Ayurvedic Dant Manjan
-                  </p>
-                  <p className="text-xs text-[#4E5F54] mt-0.5">
-                    36 Brand-Listed Botanical &amp; Mineral Ingredients
-                  </p>
-                </div>
-                <span className="rounded-full bg-[#FAF8F0] border border-[#C5A45B]/60 px-3.5 py-1.5 text-xs font-bold text-[#174D35] shrink-0">
-                  100 g Jar
-                </span>
-              </div>
-            </div>
+          {/* Right Side: Transparent 3D Product Visual (Includes Healthy Smile Naturally Seal) */}
+          <div className="relative mx-auto flex w-full max-w-[340px] sm:max-w-[460px] lg:col-span-6 lg:max-w-[580px] items-center justify-center min-w-0 py-2">
+            <SafeImage
+              src="/assets/jeevan-shaili-dant-manjan-hero.png"
+              alt="Jeevan Shaili Ayurvedic Dant Manjan 100g jar with Healthy Smile Naturally seal"
+              className="w-full max-w-[580px] max-h-[380px] sm:max-h-[480px] lg:max-h-[580px] h-auto object-contain drop-shadow-[0_24px_34px_rgba(16,61,42,0.22)]"
+              fetchPriority="high"
+            />
           </div>
         </div>
       </section>
