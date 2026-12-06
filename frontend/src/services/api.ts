@@ -14,7 +14,10 @@ export const resolveImageUrl = (image?: string) => {
   return image.startsWith('/') ? image : `/${image}`;
 };
 
-export const resolveProductImage = (slug: string, images?: string[], name?: string) => {
+export const resolveProductImage = (slug: string, images?: string[], name?: string, primaryImage?: string) => {
+  if (primaryImage && primaryImage.trim()) {
+    return resolveImageUrl(primaryImage);
+  }
   const firstValidImage = images?.find((img) => Boolean(img && img.trim()));
   if (firstValidImage) {
     return resolveImageUrl(firstValidImage);
@@ -272,6 +275,54 @@ export const api = {
   },
   async toggleProductStatus(id: string) {
     return send(`/admin/products/${encodeURIComponent(id)}/toggle-status`, { method: 'PATCH', headers: getHeaders(false, 'admin') });
+  },
+  async uploadProductImages(files: File[], onProgress?: (percent: number) => void) {
+    const formData = new FormData();
+    for (const file of files) {
+      formData.append('images', file);
+    }
+
+    return new Promise<{
+      url: string;
+      publicId: string;
+      images: { url: string; publicId: string }[];
+    }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API_BASE}/products/upload`);
+      const token = getAuthToken();
+      if (token) {
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      }
+
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && onProgress) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      };
+
+      xhr.onload = () => {
+        try {
+          const parsed = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+          if (xhr.status >= 200 && xhr.status < 300 && parsed?.data) {
+            resolve(parsed.data);
+          } else {
+            reject(new Error(parsed?.message || `Upload failed (${xhr.status})`));
+          }
+        } catch {
+          reject(new Error('Invalid upload response from server.'));
+        }
+      };
+
+      xhr.onerror = () => reject(new Error('Network error while uploading image to Cloudinary.'));
+      xhr.send(formData);
+    });
+  },
+  async deleteUploadedProductImage(publicId: string) {
+    return send('/products/upload', {
+      method: 'DELETE',
+      headers: getHeaders(false, 'admin'),
+      body: JSON.stringify({ publicId })
+    });
   },
   async createProduct(formData: FormData) {
     const data = await send('/products', { method: 'POST', headers: getHeaders(true, 'admin'), body: formData });

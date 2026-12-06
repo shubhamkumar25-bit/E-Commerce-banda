@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Plus,
   Search,
@@ -6,10 +6,18 @@ import {
   Trash2,
   X,
   Upload,
-  Power
+  Power,
+  RefreshCw,
+  Star,
+  AlertCircle,
+  CheckCircle2,
+  Loader2
 } from 'lucide-react';
 import { api, resolveImageUrl, resolveProductImage } from '../../services/api';
-import { Product, Category } from '../../types';
+import { Product, Category, ProductImageAsset } from '../../types';
+
+const ALLOWED_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export const AdminProducts: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -40,8 +48,16 @@ export const AdminProducts: React.FC = () => {
     isActive: true,
     imageUrl: ''
   });
-  const [existingImages, setExistingImages] = useState<string[]>([]);
-  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+
+  const [imageAssets, setImageAssets] = useState<ProductImageAsset[]>([]);
+  const [sessionUploadedIds, setSessionUploadedIds] = useState<string[]>([]);
+  const [pendingPreviews, setPendingPreviews] = useState<string[]>([]);
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const replaceIndexRef = useRef<number | null>(null);
+  const replaceInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadData = () => {
     setLoading(true);
@@ -58,10 +74,27 @@ export const AdminProducts: React.FC = () => {
     loadData();
   }, []);
 
+  const cleanupPendingPreviews = (urls: string[]) => {
+    urls.forEach((u) => {
+      if (u.startsWith('blob:')) URL.revokeObjectURL(u);
+    });
+  };
+
+  const resetUploadUiState = () => {
+    cleanupPendingPreviews(pendingPreviews);
+    setPendingPreviews([]);
+    setUploadingImages(false);
+    setUploadProgress(0);
+    setUploadError(null);
+    setUploadNotice(null);
+    replaceIndexRef.current = null;
+  };
+
   const openCreateModal = () => {
+    resetUploadUiState();
     setEditingProduct(null);
-    setExistingImages([]);
-    setSelectedFiles([]);
+    setImageAssets([]);
+    setSessionUploadedIds([]);
     setFormData({
       name: '',
       category: categories[0]?._id || '',
@@ -80,15 +113,29 @@ export const AdminProducts: React.FC = () => {
       isFeatured: false,
       isBestSeller: false,
       isActive: true,
-      imageUrl: '/images/jeevan-shaili-product.jpeg'
+      imageUrl: ''
     });
     setModalOpen(true);
   };
 
   const openEditModal = (p: Product) => {
+    resetUploadUiState();
     setEditingProduct(p);
-    setExistingImages(p.images || []);
-    setSelectedFiles([]);
+    setSessionUploadedIds([]);
+
+    let initialAssets: ProductImageAsset[] = [];
+    if (Array.isArray(p.imageAssets) && p.imageAssets.length > 0) {
+      initialAssets = p.imageAssets.map((a) => ({ url: a.url, publicId: a.publicId || '' }));
+    } else if (Array.isArray(p.images) && p.images.length > 0) {
+      initialAssets = p.images.map((url, idx) => ({
+        url,
+        publicId: idx === 0 ? (p.cloudinaryPublicId || '') : ''
+      }));
+    } else if (p.image) {
+      initialAssets = [{ url: p.image, publicId: p.cloudinaryPublicId || '' }];
+    }
+
+    setImageAssets(initialAssets);
     const catId = typeof p.category === 'object' ? p.category._id : p.category;
     setFormData({
       name: p.name,
@@ -113,9 +160,127 @@ export const AdminProducts: React.FC = () => {
     setModalOpen(true);
   };
 
+  const handleCloseModal = async () => {
+    // Delete any images uploaded during this unsaved modal session
+    if (sessionUploadedIds.length > 0) {
+      await Promise.allSettled(sessionUploadedIds.map((pid) => api.deleteUploadedProductImage(pid)));
+    }
+    resetUploadUiState();
+    setSessionUploadedIds([]);
+    setModalOpen(false);
+  };
+
+  const validateFiles = (files: File[]): string | null => {
+    for (const file of files) {
+      if (!ALLOWED_TYPES.has((file.type || '').toLowerCase())) {
+        return `"${file.name}" is not supported. Only JPEG, JPG, PNG, and WebP images are allowed.`;
+      }
+      if (file.size > MAX_IMAGE_SIZE_BYTES) {
+        return `"${file.name}" exceeds the 5 MB size limit.`;
+      }
+    }
+    return null;
+  };
+
+  const handleUploadFiles = async (files: File[], replaceIndex: number | null = null) => {
+    if (files.length === 0) return;
+
+    const validationError = validateFiles(files);
+    if (validationError) {
+      setUploadError(validationError);
+      setUploadNotice(null);
+      return;
+    }
+
+    const tempUrls = files.map((file) => URL.createObjectURL(file));
+    setPendingPreviews(tempUrls);
+    setUploadingImages(true);
+    setUploadProgress(5);
+    setUploadError(null);
+    setUploadNotice(null);
+
+    try {
+      const result = await api.uploadProductImages(files, (pct) => setUploadProgress(pct));
+      const uploadedList: ProductImageAsset[] = result.images?.length
+        ? result.images
+        : [{ url: result.url, publicId: result.publicId }];
+
+      const uploadedIds = uploadedList.map((i) => i.publicId).filter((id): id is string => Boolean(id));
+      setSessionUploadedIds((prev) => [...prev, ...uploadedIds]);
+
+      if (replaceIndex !== null && uploadedList[0]) {
+        const previousAsset = imageAssets[replaceIndex];
+        setImageAssets((prev) => prev.map((item, idx) => (idx === replaceIndex ? uploadedList[0] : item)));
+        // If replacing an image that was just uploaded in this session (not yet saved to DB), remove it immediately
+        if (previousAsset?.publicId && sessionUploadedIds.includes(previousAsset.publicId)) {
+          void api.deleteUploadedProductImage(previousAsset.publicId).catch(() => {});
+          setSessionUploadedIds((prev) => prev.filter((id) => id !== previousAsset.publicId));
+        }
+        setUploadNotice('Replacement image uploaded to Cloudinary.');
+      } else {
+        setImageAssets((prev) => [...prev, ...uploadedList]);
+        setUploadNotice(`${uploadedList.length} image(s) uploaded permanently to Cloudinary.`);
+      }
+    } catch (err: any) {
+      setUploadError(err?.message || 'Failed to upload image to Cloudinary.');
+    } finally {
+      cleanupPendingPreviews(tempUrls);
+      setPendingPreviews([]);
+      setUploadingImages(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleRemoveImage = async (index: number) => {
+    const target = imageAssets[index];
+    setImageAssets((prev) => prev.filter((_, idx) => idx !== index));
+    if (target?.publicId && sessionUploadedIds.includes(target.publicId)) {
+      await api.deleteUploadedProductImage(target.publicId).catch(() => {});
+      setSessionUploadedIds((prev) => prev.filter((id) => id !== target.publicId));
+    }
+  };
+
+  const handleMakePrimary = (index: number) => {
+    if (index === 0) return;
+    setImageAssets((prev) => {
+      const selected = prev[index];
+      if (!selected) return prev;
+      return [selected, ...prev.filter((_, idx) => idx !== index)];
+    });
+  };
+
+  const handleAddExternalUrl = () => {
+    const trimmed = formData.imageUrl.trim();
+    if (!trimmed) return;
+    if (trimmed.startsWith('blob:') || trimmed.startsWith('data:') || trimmed.startsWith('file:')) {
+      setUploadError('Temporary local or blob URLs cannot be saved. Please upload an image file or enter an HTTPS image URL.');
+      return;
+    }
+    setUploadError(null);
+    setImageAssets((prev) => [...prev, { url: trimmed, publicId: '' }]);
+    setFormData((prev) => ({ ...prev, imageUrl: '' }));
+  };
+
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadingImages) {
+      setUploadError('Please wait for image upload to finish before saving.');
+      return;
+    }
+
+    const manualUrl = formData.imageUrl.trim();
+    if (manualUrl && (manualUrl.startsWith('blob:') || manualUrl.startsWith('data:') || manualUrl.startsWith('file:'))) {
+      setUploadError('Temporary blob or local browser paths cannot be saved.');
+      return;
+    }
+
+    const finalAssets = manualUrl
+      ? [...imageAssets, { url: manualUrl, publicId: '' }]
+      : imageAssets;
+
     setSaving(true);
+    setUploadError(null);
+
     const dataToSend = new FormData();
     dataToSend.append('name', formData.name.trim());
     dataToSend.append('category', formData.category);
@@ -134,19 +299,10 @@ export const AdminProducts: React.FC = () => {
     dataToSend.append('isFeatured', String(formData.isFeatured));
     dataToSend.append('isBestSeller', String(formData.isBestSeller));
     dataToSend.append('isActive', String(formData.isActive));
-
-    if (editingProduct) {
-      const keepList = formData.imageUrl.trim()
-        ? [...existingImages, formData.imageUrl.trim()]
-        : existingImages;
-      dataToSend.append('keepImages', JSON.stringify(keepList));
-    } else if (formData.imageUrl.trim()) {
-      dataToSend.append('imageUrl', formData.imageUrl.trim());
-    }
-
-    for (const file of selectedFiles) {
-      dataToSend.append('images', file);
-    }
+    dataToSend.append('imageAssets', JSON.stringify(finalAssets));
+    dataToSend.append('keepImages', JSON.stringify(finalAssets.map((item) => item.url)));
+    dataToSend.append('image', finalAssets[0]?.url || '');
+    dataToSend.append('cloudinaryPublicId', finalAssets[0]?.publicId || '');
 
     try {
       if (editingProduct) {
@@ -154,10 +310,12 @@ export const AdminProducts: React.FC = () => {
       } else {
         await api.createProduct(dataToSend);
       }
+      setSessionUploadedIds([]);
+      resetUploadUiState();
       setModalOpen(false);
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Error saving product');
+      setUploadError(err.message || 'Error saving product');
     } finally {
       setSaving(false);
     }
@@ -192,7 +350,7 @@ export const AdminProducts: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-2xl font-bold text-forest">Product &amp; Inventory Management</h1>
-          <p className="text-xs text-slate-500">Add, edit, upload images, and manage inventory</p>
+          <p className="text-xs text-slate-500">Add, edit, upload permanent Cloudinary images, and manage inventory</p>
         </div>
 
         <button
@@ -241,7 +399,7 @@ export const AdminProducts: React.FC = () => {
                 <tr key={prod._id} className="hover:bg-slate-50/80 transition">
                   <td className="py-4 px-6 flex items-center gap-3">
                     <img
-                      src={resolveProductImage(prod.slug, prod.images, prod.name)}
+                      src={resolveProductImage(prod.slug, prod.images, prod.name, prod.image)}
                       alt={prod.name}
                       className="w-12 h-12 object-contain p-1 bg-cream-light rounded-xl border border-cream-dark shrink-0"
                     />
@@ -320,7 +478,7 @@ export const AdminProducts: React.FC = () => {
               <h3 className="font-serif font-bold text-lg text-forest">
                 {editingProduct ? 'Edit Product' : 'Add New Ayurvedic Product'}
               </h3>
-              <button type="button" onClick={() => setModalOpen(false)} className="p-1 text-slate-400 hover:text-slate-600">
+              <button type="button" onClick={() => void handleCloseModal()} className="p-1 text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -408,45 +566,151 @@ export const AdminProducts: React.FC = () => {
                   />
                 </div>
 
-                {/* Product Images Upload & Existing Preview */}
-                <div className="sm:col-span-2 space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <label className="block font-bold text-forest uppercase">Product Images</label>
-                  {existingImages.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {existingImages.map((img, i) => (
-                        <div key={i} className="relative w-16 h-16 rounded-xl border border-slate-200 bg-white p-1">
-                          <img src={resolveImageUrl(img)} alt="" className="w-full h-full object-contain" />
-                          <button
-                            type="button"
-                            onClick={() => setExistingImages((prev) => prev.filter((_, idx) => idx !== i))}
-                            className="absolute -top-1.5 -right-1.5 bg-red-600 text-white rounded-full p-0.5"
-                            title="Remove image"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
+                {/* Cloudinary Permanent Product Image Upload & Gallery */}
+                <div className="sm:col-span-2 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block font-bold text-forest uppercase">Product Images (Cloudinary Storage)</label>
+                    <span className="text-[11px] text-slate-500">JPEG, JPG, PNG, WebP • Max 5 MB each</span>
+                  </div>
+
+                  {uploadError && (
+                    <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-red-700 font-semibold">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{uploadError}</span>
+                    </div>
+                  )}
+
+                  {uploadNotice && (
+                    <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800 font-semibold">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>{uploadNotice}</span>
+                    </div>
+                  )}
+
+                  {/* Image Gallery Previews + Uploading Previews */}
+                  {(imageAssets.length > 0 || pendingPreviews.length > 0) && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {imageAssets.map((asset, i) => (
+                        <div key={`${asset.url}-${i}`} className="relative rounded-xl border border-slate-200 bg-white p-2 space-y-1.5 shadow-sm">
+                          <div className="relative aspect-square rounded-lg bg-cream-light overflow-hidden flex items-center justify-center">
+                            <img src={resolveImageUrl(asset.url)} alt={`Product ${i + 1}`} className="w-full h-full object-contain" />
+                            {i === 0 && (
+                              <span className="absolute left-1.5 top-1.5 rounded-full bg-forest px-2 py-0.5 text-[9px] font-bold text-white uppercase">
+                                Primary
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => void handleRemoveImage(i)}
+                              className="absolute right-1.5 top-1.5 bg-red-600 hover:bg-red-700 text-white rounded-full p-1 shadow"
+                              title="Remove image"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                replaceIndexRef.current = i;
+                                replaceInputRef.current?.click();
+                              }}
+                              disabled={uploadingImages}
+                              className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-semibold text-forest hover:bg-slate-50"
+                            >
+                              <RefreshCw className="w-3 h-3" /> Replace
+                            </button>
+                            {i > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleMakePrimary(i)}
+                                className="inline-flex items-center justify-center rounded-lg border border-gold/40 bg-gold/10 px-2 py-1 text-[10px] font-semibold text-forest hover:bg-gold/20"
+                                title="Set as primary image"
+                              >
+                                <Star className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+
+                      {pendingPreviews.map((previewUrl, idx) => (
+                        <div key={`pending-${idx}`} className="relative rounded-xl border border-gold/60 bg-white p-2 space-y-1.5 shadow-sm">
+                          <div className="relative aspect-square rounded-lg bg-cream-light overflow-hidden flex items-center justify-center">
+                            <img src={previewUrl} alt="Uploading preview" className="w-full h-full object-contain opacity-65" />
+                            <div className="absolute inset-0 bg-forest-dark/45 flex flex-col items-center justify-center text-white">
+                              <Loader2 className="w-5 h-5 animate-spin mb-1" />
+                              <span className="text-[10px] font-bold">{uploadProgress}%</span>
+                            </div>
+                          </div>
+                          <p className="text-center text-[10px] font-semibold text-slate-500">Uploading…</p>
                         </div>
                       ))}
                     </div>
                   )}
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-forest/30 bg-white px-4 py-2 font-bold text-forest hover:bg-beige-light">
-                      <Upload className="w-4 h-4 text-gold" />
-                      <span>{selectedFiles.length > 0 ? `${selectedFiles.length} file(s) chosen` : 'Upload Image Files'}</span>
+
+                  {uploadingImages && (
+                    <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                      <div
+                        className="bg-forest h-1.5 transition-all duration-200"
+                        style={{ width: `${Math.max(8, uploadProgress)}%` }}
+                      />
+                    </div>
+                  )}
+
+                  <input
+                    ref={replaceInputRef}
+                    type="file"
+                    accept="image/jpeg,image/jpg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []);
+                      const idx = replaceIndexRef.current;
+                      replaceIndexRef.current = null;
+                      e.target.value = '';
+                      if (files.length > 0 && idx !== null) {
+                        void handleUploadFiles([files[0]], idx);
+                      }
+                    }}
+                  />
+
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <label className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-forest/30 bg-white px-4 py-2.5 font-bold text-forest hover:bg-beige-light transition shrink-0 ${uploadingImages ? 'opacity-60 pointer-events-none' : ''}`}>
+                      {uploadingImages ? <Loader2 className="w-4 h-4 animate-spin text-gold" /> : <Upload className="w-4 h-4 text-gold" />}
+                      <span>{uploadingImages ? `Uploading (${uploadProgress}%)…` : 'Upload Image File(s)'}</span>
                       <input
                         type="file"
                         multiple
-                        accept="image/*"
-                        onChange={(e) => setSelectedFiles(Array.from(e.target.files || []))}
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
+                        disabled={uploadingImages}
+                        onChange={(e) => {
+                          const files = Array.from(e.target.files || []);
+                          e.target.value = '';
+                          if (files.length > 0) {
+                            void handleUploadFiles(files, null);
+                          }
+                        }}
                         className="hidden"
                       />
                     </label>
-                    <input
-                      type="text"
-                      value={formData.imageUrl}
-                      onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                      placeholder="Or add image URL / path (e.g. /images/jeevan-shaili-product.jpeg)"
-                      className="flex-1 px-3 py-2 bg-white rounded-xl border border-slate-200 focus:outline-none focus:border-gold"
-                    />
+                    <div className="flex flex-1 gap-2">
+                      <input
+                        type="text"
+                        value={formData.imageUrl}
+                        onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                        placeholder="Optional external HTTPS image URL"
+                        className="flex-1 px-3 py-2 bg-white rounded-xl border border-slate-200 focus:outline-none focus:border-gold"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddExternalUrl}
+                        disabled={!formData.imageUrl.trim()}
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-bold text-forest hover:bg-slate-100 disabled:opacity-40"
+                      >
+                        Add URL
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -528,17 +792,17 @@ export const AdminProducts: React.FC = () => {
               <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
                 <button
                   type="button"
-                  onClick={() => setModalOpen(false)}
+                  onClick={() => void handleCloseModal()}
                   className="px-5 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || uploadingImages}
                   className="bg-forest hover:bg-forest-dark text-cream font-bold px-6 py-2.5 rounded-xl uppercase tracking-wider transition shadow disabled:opacity-50"
                 >
-                  {saving ? 'Saving…' : editingProduct ? 'Save Changes' : 'Create Product'}
+                  {saving ? 'Saving…' : uploadingImages ? 'Uploading Image…' : editingProduct ? 'Save Changes' : 'Create Product'}
                 </button>
               </div>
             </form>

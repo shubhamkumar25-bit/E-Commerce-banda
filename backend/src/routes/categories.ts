@@ -3,6 +3,7 @@ import { Category } from '../models/Category';
 import { Product } from '../models/Product';
 import { adminAuth } from '../middleware/auth';
 import { upload } from '../middleware/upload';
+import { uploadImageBuffer } from '../services/cloudinaryService';
 
 const router = Router();
 
@@ -29,8 +30,9 @@ router.get('/admin/all', adminAuth, async (_req: Request, res: Response): Promis
 router.post('/', adminAuth, upload.single('image'), async (req: Request, res: Response): Promise<void> => {
   try {
     let image = req.body.image || '';
-    if (req.file) {
-      image = req.file.path?.startsWith('http') ? req.file.path : `/uploads/${req.file.filename}`;
+    if (req.file?.buffer) {
+      const uploaded = await uploadImageBuffer(req.file.buffer, { folder: 'categories' });
+      image = uploaded.url;
     }
 
     const categoryName = req.body.nameEnglish || req.body.name;
@@ -66,8 +68,9 @@ router.put('/:id', adminAuth, upload.single('image'), async (req: Request, res: 
       updateData.name = req.body.nameEnglish || req.body.name;
       updateData.nameEnglish = req.body.nameEnglish || req.body.name;
     }
-    if (req.file) {
-      updateData.image = req.file.path?.startsWith('http') ? req.file.path : `/uploads/${req.file.filename}`;
+    if (req.file?.buffer) {
+      const uploaded = await uploadImageBuffer(req.file.buffer, { folder: 'categories' });
+      updateData.image = uploaded.url;
     }
 
     if (req.body.sortOrder !== undefined) updateData.sortOrder = Number(req.body.sortOrder);
