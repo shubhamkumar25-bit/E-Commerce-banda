@@ -24,6 +24,7 @@ import { api, resolveImageUrl } from '../services/api';
 import { Category, Coupon, Product, Review } from '../types';
 import { SafeImage } from '../components/common/SafeImage';
 import { ProductCard } from '../components/common/ProductCard';
+import { IngredientCard } from '../components/common/IngredientCard';
 import { RatingStars } from '../components/common/RatingStars';
 import { Newsletter } from '../components/common/Newsletter';
 
@@ -76,44 +77,10 @@ export const Home: React.FC = () => {
     { icon: Headphones, title: 'Customer Support', desc: `Helpline ${SITE.phoneDisplay}` }
   ];
 
-  const herbHighlights = [
-    {
-      nameHindi: 'बबूल की छाल',
-      nameEnglish: 'Babool Bark',
-      qty: '12 g',
-      benefit: 'Traditional astringent botanical valued in classical Dant Manjan for clean gums and firm dental feel.'
-    },
-    {
-      nameHindi: 'नीम',
-      nameEnglish: 'Neem Leaves & Bark',
-      qty: '10 g',
-      benefit: 'Time-honored cleansing herb supporting fresh breath and daily oral hygiene.'
-    },
-    {
-      nameHindi: 'मुलेठी',
-      nameEnglish: 'Mulethi (Licorice)',
-      qty: '5 g',
-      benefit: 'Soothing botanical root that balances the herbal blend with a naturally mild finish.'
-    },
-    {
-      nameHindi: 'त्रिफला (आंवला, बहेड़ा, हरड़)',
-      nameEnglish: 'Triphala Trio',
-      qty: '12 g',
-      benefit: 'Classical three-fruit Ayurvedic rasayana blend traditionally paired for daily care.'
-    },
-    {
-      nameHindi: 'लौंग एवं दालचीनी',
-      nameEnglish: 'Clove & Cinnamon',
-      qty: '4 g',
-      benefit: 'Aromatic spices prized in Indian households for warming comfort and lasting freshness.'
-    },
-    {
-      nameHindi: 'पुदीना एवं भीमसेनी कपूर',
-      nameEnglish: 'Mint & Bhimseni Camphor',
-      qty: '3 g',
-      benefit: 'Natural cooling botanicals delivering crisp, refreshing breath after every rinse.'
-    }
-  ];
+  const featuredIngredientIndices = [0, 1, 4, 5, 13, 15, 16, 35];
+  const featuredIngredients = featuredIngredientIndices
+    .map((idx) => ({ ingredient: ingredients[idx], index: idx }))
+    .filter((entry) => Boolean(entry.ingredient));
 
   return (
     <main className="bg-[#FAF8F0] text-[#26352C] overflow-x-hidden">
@@ -453,48 +420,34 @@ export const Home: React.FC = () => {
         </section>
       )}
 
-      {/* 7. Ayurvedic Ingredients & Benefits */}
-      <section className="border-t border-[#E5DFD0] bg-white py-14 lg:py-16">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 xl:px-10">
-          <div className="grid gap-10 lg:grid-cols-12 items-start">
-            <div className="lg:col-span-5 space-y-5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5D7554]">Botanical Transparency</span>
+      {/* 7. Ayurvedic Ingredients & Benefits — 4-Column Visual Cards */}
+      <section className="border-t border-[#E5DFD0] bg-[#FAF8F0] py-14 lg:py-16">
+        <div className="mx-auto max-w-[1440px] space-y-10 px-4 sm:px-6 xl:px-10">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="max-w-2xl space-y-3">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5D7554]">
+                Botanical Transparency
+              </span>
               <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#174D35] leading-tight">
                 36 Listed Botanicals &amp; Natural Minerals
               </h2>
               <p className="text-sm leading-7 text-[#4E5F54]">
-                Review the Hindi ingredient names and quantities supplied by the brand. Common English names are provided for clarity alongside traditional Ayurvedic context.
+                Review the Hindi ingredient names, traditional oral-care context, and supplied quantities preserved alongside the 100 g jar declaration (total supplied formula weight: <strong className="text-[#174D35]">{suppliedFormulaTotal} g</strong>).
               </p>
-              <div className="rounded-2xl border border-[#C5A45B]/45 bg-[#FAF8F0] p-4 text-xs leading-6 text-[#26352C]">
-                <strong className="font-semibold text-[#174D35]">Formula transparency note:</strong> The 36 supplied quantities total <strong>{suppliedFormulaTotal} g</strong> and are preserved as provided alongside the 100 g jar declaration. Follow printed packaging directions.
-              </div>
-              <Link
-                to="/ingredients"
-                className="inline-flex items-center gap-2 rounded-full bg-[#103D2A] px-7 py-3.5 text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-[#174D35]"
-              >
-                <span>View All {ingredients.length} Ingredients</span>
-                <ArrowRight className="h-4 w-4 text-[#C5A45B]" />
-              </Link>
             </div>
+            <Link
+              to="/ingredients"
+              className="self-start lg:self-auto inline-flex shrink-0 items-center gap-2 rounded-full bg-[#103D2A] px-7 py-3.5 text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-[#174D35]"
+            >
+              <span>View All {ingredients.length} Ingredients</span>
+              <ArrowRight className="h-4 w-4 text-[#C5A45B]" />
+            </Link>
+          </div>
 
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {herbHighlights.map((herb) => (
-                <div key={herb.nameEnglish} className="rounded-2xl border border-[#E5DFD0] bg-[#FAF8F0] p-5 transition hover:border-[#829B78]">
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5D7554]">
-                      <Leaf className="h-3.5 w-3.5 stroke-[1.75]" /> {herb.nameEnglish}
-                    </span>
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#174D35] border border-[#E5DFD0]">
-                      {herb.qty}
-                    </span>
-                  </div>
-                  <p className="font-devanagari-serif text-base font-semibold text-[#174D35]" lang="hi">
-                    {herb.nameHindi}
-                  </p>
-                  <p className="mt-2 text-xs leading-relaxed text-[#4E5F54]">{herb.benefit}</p>
-                </div>
-              ))}
-            </div>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 xl:gap-6">
+            {featuredIngredients.map(({ ingredient, index }) => (
+              <IngredientCard key={ingredient.nameHindi} ingredient={ingredient} index={index} />
+            ))}
           </div>
         </div>
       </section>
