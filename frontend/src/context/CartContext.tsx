@@ -186,7 +186,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             slug: product.slug,
             price: product.price,
             salePrice: product.salePrice,
-            image: resolveProductImage(product.slug, product.images, product.name),
+            image: resolveProductImage(product.slug, product.images, product.name, product.image),
             volume: product.volume || '100 g',
             quantity: Math.min(quantity, product.stock || 99),
             maxStock: product.stock || 99

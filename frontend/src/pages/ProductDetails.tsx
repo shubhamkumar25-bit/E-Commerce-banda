@@ -141,9 +141,10 @@ export const ProductDetails: React.FC = () => {
   const isJeevanShailiManjan =
     product.slug === 'jeevan-shaili-ayurvedic-dant-manjan'
     || product.name.toLowerCase().includes('jeevan shaili');
+  const primaryFallback = resolveProductImage(product.slug, product.images, product.name, product.image);
   const productImages = product.images?.length > 0
     ? product.images
-    : [resolveProductImage(product.slug, product.images, product.name)];
+    : [primaryFallback];
   const wishlisted = isInWishlist(product._id);
 
   const handleShare = async () => {

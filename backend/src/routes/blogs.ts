@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { Blog } from '../models/Blog';
 import { adminAuth } from '../middleware/auth';
 import { upload } from '../middleware/upload';
+import { uploadImageBuffer } from '../services/cloudinaryService';
 
 const router = Router();
 
@@ -68,8 +69,9 @@ router.get('/:slug', async (req: Request, res: Response): Promise<void> => {
 router.post('/', adminAuth, upload.single('image'), async (req: Request, res: Response): Promise<void> => {
   try {
     let image = req.body.image || '';
-    if (req.file) {
-      image = req.file.path?.startsWith('http') ? req.file.path : `/uploads/${req.file.filename}`;
+    if (req.file?.buffer) {
+      const uploaded = await uploadImageBuffer(req.file.buffer, { folder: 'blogs' });
+      image = uploaded.url;
     }
 
     const baseSlug = req.body.title
@@ -103,8 +105,9 @@ router.post('/', adminAuth, upload.single('image'), async (req: Request, res: Re
 router.put('/:id', adminAuth, upload.single('image'), async (req: Request, res: Response): Promise<void> => {
   try {
     const updateData: any = { ...req.body };
-    if (req.file) {
-      updateData.image = req.file.path?.startsWith('http') ? req.file.path : `/uploads/${req.file.filename}`;
+    if (req.file?.buffer) {
+      const uploaded = await uploadImageBuffer(req.file.buffer, { folder: 'blogs' });
+      updateData.image = uploaded.url;
     }
 
     if (req.body.tags !== undefined) {

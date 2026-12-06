@@ -6,12 +6,20 @@ export interface IIngredient {
   image?: string;
 }
 
+export interface IProductImageAsset {
+  url: string;
+  publicId?: string;
+}
+
 export interface IProduct extends Document {
   name: string;
   slug: string;
   shortDescription: string;
   description: string;
   category: mongoose.Types.ObjectId;
+  image?: string;
+  cloudinaryPublicId?: string;
+  imageAssets?: IProductImageAsset[];
   images: string[];
   price: number;
   salePrice?: number;
@@ -42,6 +50,12 @@ const productSchema = new Schema<IProduct>({
   shortDescription: { type: String, required: true },
   description: { type: String, required: true },
   category: { type: Schema.Types.ObjectId, ref: 'Category', required: true },
+  image: { type: String, default: '' },
+  cloudinaryPublicId: { type: String, default: '' },
+  imageAssets: [{
+    url: { type: String, required: true },
+    publicId: { type: String, default: '' }
+  }],
   images: [{ type: String }],
   price: { type: Number, required: true, min: 0 },
   salePrice: { type: Number, min: 0 },
@@ -72,7 +86,7 @@ productSchema.index({ category: 1 });
 productSchema.index({ isActive: 1 });
 productSchema.index({ isFeatured: 1 });
 productSchema.index({ isBestSeller: 1 });
+productSchema.index({ cloudinaryPublicId: 1 });
 productSchema.index({ name: 'text', description: 'text', shortDescription: 'text' });
 
 export const Product = mongoose.model<IProduct>('Product', productSchema);
-

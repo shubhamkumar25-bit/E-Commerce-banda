@@ -37,7 +37,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const isJeevanShailiManjan =
     product.slug === 'jeevan-shaili-ayurvedic-dant-manjan'
     || product.name.toLowerCase().includes('jeevan shaili');
-  const productImage = resolveProductImage(product.slug, product.images, product.name);
+  const productImage = resolveProductImage(product.slug, product.images, product.name, product.image);
   const galleryImages = product.images?.length > 0 ? product.images : [productImage];
   const categoryName = typeof product.category === 'object'
     ? product.category.name

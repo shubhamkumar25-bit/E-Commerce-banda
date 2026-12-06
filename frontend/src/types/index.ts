@@ -1,3 +1,8 @@
+export interface ProductImageAsset {
+  url: string;
+  publicId?: string;
+}
+
 export interface Product {
   _id: string;
   name: string;
@@ -9,6 +14,9 @@ export interface Product {
     name: string;
     slug: string;
   } | string;
+  image?: string;
+  cloudinaryPublicId?: string;
+  imageAssets?: ProductImageAsset[];
   images: string[];
   price: number;
   salePrice?: number;

@@ -15,7 +15,7 @@ const serializeCartItem = (item: { product: IProduct; quantity: number }) => ({
   slug: item.product.slug,
   price: item.product.price,
   salePrice: item.product.salePrice,
-  image: item.product.images?.[0] || '',
+  image: item.product.image || item.product.images?.[0] || '',
   volume: item.product.volume || '100 g',
   quantity: Math.min(item.quantity, item.product.stock),
   maxStock: item.product.stock
