@@ -75,6 +75,43 @@ const get = async (path: string, authMode: 'admin' | 'customer' | 'none' = 'admi
 const send = async (path: string, init: RequestInit) => readResponse(await fetch(`${API_BASE}${path}`, init));
 const query = (params?: Record<string, string>) => params && Object.keys(params).length ? `?${new URLSearchParams(params).toString()}` : '';
 
+const uploadFormDataWithProgress = <T>(
+  endpoint: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void
+): Promise<T> => {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE}${endpoint}`);
+    const token = getAuthToken();
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+
+    xhr.onload = () => {
+      try {
+        const parsed = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+        if (xhr.status >= 200 && xhr.status < 300 && parsed?.data) {
+          resolve(parsed.data as T);
+        } else {
+          reject(new Error(parsed?.message || `Upload failed (${xhr.status})`));
+        }
+      } catch {
+        reject(new Error('Invalid upload response from server.'));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('Network error while uploading image to Cloudinary.'));
+    xhr.send(formData);
+  });
+};
+
 export const api = {
   // Customer Auth & Account
   async registerCustomer(payload: { name: string; email: string; mobile: string; password: string }) {
@@ -281,41 +318,42 @@ export const api = {
     for (const file of files) {
       formData.append('images', file);
     }
-
-    return new Promise<{
+    return uploadFormDataWithProgress<{
       url: string;
       publicId: string;
       images: { url: string; publicId: string }[];
-    }>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', `${API_BASE}/products/upload`);
-      const token = getAuthToken();
-      if (token) {
-        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-      }
-
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable && onProgress) {
-          onProgress(Math.round((event.loaded / event.total) * 100));
-        }
-      };
-
-      xhr.onload = () => {
-        try {
-          const parsed = xhr.responseText ? JSON.parse(xhr.responseText) : {};
-          if (xhr.status >= 200 && xhr.status < 300 && parsed?.data) {
-            resolve(parsed.data);
-          } else {
-            reject(new Error(parsed?.message || `Upload failed (${xhr.status})`));
-          }
-        } catch {
-          reject(new Error('Invalid upload response from server.'));
-        }
-      };
-
-      xhr.onerror = () => reject(new Error('Network error while uploading image to Cloudinary.'));
-      xhr.send(formData);
+    }>('/products/upload', formData, onProgress);
+  },
+  async getLeadershipProfiles() {
+    const data = await get('/leadership', 'none');
+    return data.data;
+  },
+  async getAdminLeadershipProfiles() {
+    const data = await get('/leadership/admin/all', 'admin');
+    return data.data;
+  },
+  async uploadLeadershipImage(file: File, onProgress?: (percent: number) => void) {
+    const formData = new FormData();
+    formData.append('image', file);
+    return uploadFormDataWithProgress<{ url: string; publicId: string }>('/leadership/upload', formData, onProgress);
+  },
+  async deleteUploadedLeadershipImage(publicId: string) {
+    return send('/leadership/upload', {
+      method: 'DELETE',
+      headers: getHeaders(false, 'admin'),
+      body: JSON.stringify({ publicId })
     });
+  },
+  async createLeadershipProfile(payload: unknown) {
+    const data = await send('/leadership', { method: 'POST', headers: getHeaders(false, 'admin'), body: JSON.stringify(payload) });
+    return data.data;
+  },
+  async updateLeadershipProfile(id: string, payload: unknown) {
+    const data = await send(`/leadership/${encodeURIComponent(id)}`, { method: 'PUT', headers: getHeaders(false, 'admin'), body: JSON.stringify(payload) });
+    return data.data;
+  },
+  async deleteLeadershipProfile(id: string) {
+    return send(`/leadership/${encodeURIComponent(id)}`, { method: 'DELETE', headers: getHeaders(false, 'admin') });
   },
   async deleteUploadedProductImage(publicId: string) {
     return send('/products/upload', {

@@ -12,6 +12,7 @@ import {
   Settings,
   LogOut,
   ExternalLink,
+  Award,
   X
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -38,6 +39,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ mobileOpen = false, 
     { name: 'Customers', path: '/admin/customers', icon: Users },
     { name: 'Coupons', path: '/admin/coupons', icon: Tag },
     { name: 'Blogs & Articles', path: '/admin/blogs', icon: BookOpen },
+    { name: 'Leadership & Partners', path: '/admin/leadership', icon: Award },
     { name: 'Customer Reviews', path: '/admin/reviews', icon: Star },
     { name: 'Store Settings', path: '/admin/settings', icon: Settings },
   ];

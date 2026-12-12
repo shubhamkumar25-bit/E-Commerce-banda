@@ -40,6 +40,7 @@ import { AdminCoupons } from './pages/admin/AdminCoupons';
 import { AdminBlogs } from './pages/admin/AdminBlogs';
 import { AdminReviews } from './pages/admin/AdminReviews';
 import { AdminSettings } from './pages/admin/AdminSettings';
+import { AdminLeadership } from './pages/admin/AdminLeadership';
 
 export const App: React.FC = () => {
   return (
@@ -86,6 +87,7 @@ export const App: React.FC = () => {
               <Route path="customers" element={<AdminCustomers />} />
               <Route path="coupons" element={<AdminCoupons />} />
               <Route path="blogs" element={<AdminBlogs />} />
+              <Route path="leadership" element={<AdminLeadership />} />
               <Route path="reviews" element={<AdminReviews />} />
               <Route path="settings" element={<AdminSettings />} />
             </Route>

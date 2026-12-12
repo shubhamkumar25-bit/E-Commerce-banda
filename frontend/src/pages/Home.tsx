@@ -25,6 +25,7 @@ import { Category, Coupon, Product, Review } from '../types';
 import { SafeImage } from '../components/common/SafeImage';
 import { ProductCard } from '../components/common/ProductCard';
 import { IngredientCard } from '../components/common/IngredientCard';
+import { LeadershipSection } from '../components/common/LeadershipSection';
 import { RatingStars } from '../components/common/RatingStars';
 import { Newsletter } from '../components/common/Newsletter';
 
@@ -564,6 +565,9 @@ export const Home: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* Optional Compact Founder Spotlight (rendered only when an active founder profile exists in MongoDB) */}
+      <LeadershipSection variant="spotlight" />
 
       {/* 9. Newsletter Subscription */}
       <Newsletter />
