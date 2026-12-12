@@ -206,3 +206,29 @@ export interface CustomerUser {
   addresses: CustomerAddress[];
   wishlist: Product[] | string[];
 }
+
+export type LeadershipProfileType = 'founder' | 'co-founder' | 'partner' | 'team-member';
+
+export interface LeadershipSocialLinks {
+  linkedin?: string;
+  instagram?: string;
+  facebook?: string;
+  website?: string;
+}
+
+export interface LeadershipProfile {
+  _id: string;
+  name: string;
+  designation: string;
+  profileType: LeadershipProfileType;
+  biography: string;
+  phone?: string;
+  image: string;
+  cloudinaryPublicId?: string;
+  socialLinks?: LeadershipSocialLinks;
+  isFeatured: boolean;
+  displayOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

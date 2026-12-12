@@ -20,6 +20,7 @@ import contactRoutes from './routes/contact';
 import subscriberRoutes from './routes/subscribers';
 import adminRoutes from './routes/admin/index';
 import storeRoutes from './routes/store';
+import leadershipRoutes from './routes/leadership';
 import { errorHandler } from './middleware/errorHandler';
 import { isDatabaseConnected } from './config/database';
 
@@ -77,6 +78,7 @@ app.use('/api/reviews', reviewRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/subscribers', subscriberRoutes);
 app.use('/api/store', storeRoutes);
+app.use('/api/leadership', requireDatabase, leadershipRoutes);
 app.use('/api/admin', adminRoutes);
 
 // Health check endpoint
