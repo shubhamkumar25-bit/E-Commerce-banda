@@ -263,12 +263,12 @@ export const LeadershipSection: React.FC<LeadershipSectionProps> = ({
                     key={member._id}
                     className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#E5DFD0] bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[#829B78] hover:shadow-luxury"
                   >
-                    <div className="relative h-64 w-full shrink-0 overflow-hidden bg-[#FAF8F0]">
+                    <div className="relative h-80 w-full shrink-0 overflow-hidden bg-[#FAF8F0]">
                       {member.image ? (
                         <img
                           src={resolveImageUrl(member.image)}
                           alt={`${member.name} — ${member.designation}`}
-                          className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                          className="h-full w-full object-cover object-[center_25%] transition-transform duration-500 group-hover:scale-105"
                           loading="lazy"
                         />
                       ) : (
