@@ -5,4 +5,4 @@ Disallow: /checkout
 Disallow: /cart
 Disallow: /order-success/
 
-Sitemap: /sitemap.xml
+Sitemap: https://www.jeevanshailiayurveda.com/sitemap.xml

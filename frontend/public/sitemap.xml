@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>/</loc></url>
-  <url><loc>/shop</loc></url>
-  <url><loc>/ingredients</loc></url>
-  <url><loc>/about-us</loc></url>
-  <url><loc>/our-story</loc></url>
-  <url><loc>/blog</loc></url>
-  <url><loc>/contact</loc></url>
-  <url><loc>/faq</loc></url>
-  <url><loc>/policies/privacy</loc></url>
-  <url><loc>/policies/shipping</loc></url>
-  <url><loc>/policies/refund</loc></url>
-  <url><loc>/policies/terms</loc></url>
+  <url><loc>https://www.jeevanshailiayurveda.com/</loc></url>
+  <url><loc>https://www.jeevanshailiayurveda.com/shop</loc></url>
+  <url><loc>https://www.jeevanshailiayurveda.com/ingredients</loc></url>
+  <url><loc>https://www.jeevanshailiayurveda.com/about-us</loc></url>
+  <url><loc>https://www.jeevanshailiayurveda.com/our-story</loc></url>
+  <url><loc>https://www.jeevanshailiayurveda.com/blog</loc></url>
+  <url><loc>https://www.jeevanshailiayurveda.com/contact</loc></url>
+  <url><loc>https://www.jeevanshailiayurveda.com/faq</loc></url>
+  <url><loc>https://www.jeevanshailiayurveda.com/policies/privacy</loc></url>
+  <url><loc>https://www.jeevanshailiayurveda.com/policies/shipping</loc></url>
+  <url><loc>https://www.jeevanshailiayurveda.com/policies/refund</loc></url>
+  <url><loc>https://www.jeevanshailiayurveda.com/policies/terms</loc></url>
 </urlset>

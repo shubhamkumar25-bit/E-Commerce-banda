@@ -31,12 +31,19 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
 
+const configuredOrigins = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
 const allowedOrigins = new Set([
-  process.env.FRONTEND_URL,
+  ...configuredOrigins,
+  'https://www.jeevanshailiayurveda.com',
+  'https://jeevanshailiayurveda.com',
   ...(process.env.NODE_ENV === 'production'
     ? []
     : ['http://localhost:5173', 'http://localhost:3000', 'http://localhost:5174', 'http://127.0.0.1:5173'])
-].filter((origin): origin is string => Boolean(origin)));
+]);
 
 app.use(cors({
   origin: (origin, callback) => {
