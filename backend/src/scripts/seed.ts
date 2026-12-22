@@ -265,7 +265,7 @@ async function seed() {
     }
   }
 
-  // Brand identity settings (always keep updated)
+  // Brand identity defaults (insert only if missing so admin edits are preserved)
   const requiredBrandSettings = [
     ['brandName', 'Jeevan Shaili Ayurveda'],
     ['companyName', 'JEEVAN SHAILI PVT. LTD.'],
@@ -275,7 +275,11 @@ async function seed() {
     ['location', 'BANGALIPURA, BANDA, UTTAR PRADESH - 210001, INDIA']
   ] as const;
   for (const [key, value] of requiredBrandSettings) {
-    await WebsiteSettings.findOneAndUpdate({ key }, { key, value }, { upsert: true, new: true });
+    await WebsiteSettings.findOneAndUpdate(
+      { key },
+      { $setOnInsert: { key, value } },
+      { upsert: true, new: true }
+    );
   }
 
   // Operational store defaults (only insert if missing so admin choices are preserved)

@@ -1,15 +1,16 @@
 import { Router, Request, Response } from 'express';
 import { Coupon } from '../models/Coupon';
+import { couponLimiter } from '../middleware/rateLimit';
 
 const router = Router();
 
 // POST /api/coupons/validate
-router.post('/validate', async (req: Request, res: Response): Promise<void> => {
+router.post('/validate', couponLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     const { code, orderValue } = req.body;
 
-    if (!code) {
-      res.status(400).json({ success: false, message: 'Please enter a coupon code' });
+    if (typeof code !== 'string' || !code.trim() || code.trim().length > 30) {
+      res.status(400).json({ success: false, message: 'Please enter a valid coupon code' });
       return;
     }
 
@@ -78,7 +79,8 @@ router.post('/validate', async (req: Request, res: Response): Promise<void> => {
       }
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Server error validating coupon' });
+    console.error('Coupon validation error:', error);
+    res.status(500).json({ success: false, message: 'Unable to validate coupon right now.' });
   }
 });
 

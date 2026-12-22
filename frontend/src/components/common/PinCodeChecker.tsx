@@ -1,9 +1,18 @@
 import React, { useState } from 'react';
 import { MapPin, CheckCircle2, Truck, Clock } from 'lucide-react';
+import { useCart } from '../../context/CartContext';
+
+interface PinStatus {
+  checked: boolean;
+  valid: boolean;
+  message: string;
+  pin?: string;
+}
 
 export const PinCodeChecker: React.FC = () => {
+  const { codEnabled, shippingSettingsReady, shippingSettingsError } = useCart();
   const [pinCode, setPinCode] = useState('');
-  const [status, setStatus] = useState<{ checked: boolean; valid: boolean; message: string; days?: string } | null>(null);
+  const [status, setStatus] = useState<PinStatus | null>(null);
 
   const checkPinCode = (e: React.FormEvent) => {
     e.preventDefault();
@@ -17,15 +26,16 @@ export const PinCodeChecker: React.FC = () => {
       return;
     }
 
-    // Check delivery eligibility (All 6 digit Indian PIN codes serviceable from Banda hub)
-    const isUP = cleanPin.startsWith('2');
-    const deliveryDays = isUP ? '2-3 Business Days' : '4-5 Business Days';
+    if (shippingSettingsError) {
+      setStatus({ checked: true, valid: false, message: shippingSettingsError });
+      return;
+    }
 
     setStatus({
       checked: true,
       valid: true,
-      message: `Standard Delivery Available to PIN ${cleanPin}`,
-      days: deliveryDays
+      message: `Delivery is serviceable to PIN ${cleanPin}. Shipping charges and delivery timeline are confirmed at checkout.`,
+      pin: cleanPin
     });
   };
 
@@ -63,10 +73,10 @@ export const PinCodeChecker: React.FC = () => {
                 <p className="font-bold">{status.message}</p>
                 <div className="flex items-center gap-4 mt-1 text-[11px] text-emerald-700">
                   <span className="flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> Est. Delivery: {status.days}
+                    <Clock className="w-3 h-3" /> {shippingSettingsReady ? 'Dispatch updates on tracking page' : 'Checking store settings…'}
                   </span>
                   <span className="flex items-center gap-1">
-                    <Truck className="w-3 h-3" /> COD Available
+                    <Truck className="w-3 h-3" /> {codEnabled ? 'COD Available' : 'Prepaid Only (No COD)'}
                   </span>
                 </div>
               </div>

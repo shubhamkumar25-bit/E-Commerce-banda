@@ -2,12 +2,13 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { LeadershipSection } from '../components/common/LeadershipSection';
+import { SITE } from '../config/site';
 import { LeadershipProfile } from '../types';
 
 const OUR_STORY_FOUNDER: LeadershipProfile = {
   _id: 'pushpend-rajput',
-  name: 'Pushpend Rajput',
-  designation: 'Founder & CEO',
+  name: SITE.founder,
+  designation: 'Founder',
   profileType: 'founder',
   biography: 'Founder of Jeevan Shaili Ayurveda.',
   image: '/images/people/Pushpend%20rajput.jpeg',
@@ -20,7 +21,7 @@ const OUR_STORY_FOUNDER: LeadershipProfile = {
 
 const OUR_STORY_TECHNOLOGY_PARTNER: LeadershipProfile = {
   _id: 'shubham-kumar-yadav',
-  name: 'Shubham Kumar Yadav',
+  name: SITE.developer,
   designation: 'Technology Partner',
   profileType: 'partner',
   biography: 'Technology partner for Jeevan Shaili Ayurveda.',

@@ -8,7 +8,46 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { api } from '../../services/api';
-import { Order } from '../../types';
+import { Order, OrderStatus } from '../../types';
+
+// Must stay in sync with ORDER_STATUS_TRANSITIONS in backend/src/routes/admin/orders.ts.
+// Terminal states (cancelled / returned / refunded) have no further transitions,
+// and `refunded` can only be set through the Process Refund action.
+const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  placed: ['confirmed', 'cancelled'],
+  confirmed: ['processing', 'cancelled'],
+  processing: ['packed', 'cancelled'],
+  packed: ['shipped', 'cancelled'],
+  shipped: ['out_for_delivery', 'delivered'],
+  out_for_delivery: ['delivered'],
+  delivered: ['return_requested'],
+  return_requested: ['returned', 'delivered'],
+  returned: [],
+  cancelled: [],
+  refunded: []
+};
+
+const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  placed: 'Order Placed',
+  confirmed: 'Order Confirmed',
+  processing: 'Processing',
+  packed: 'Packed',
+  shipped: 'Shipped',
+  out_for_delivery: 'Out for Delivery',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+  return_requested: 'Return Requested',
+  returned: 'Returned',
+  refunded: 'Refunded'
+};
+
+const nextStatusOptions = (order: Order): OrderStatus[] => {
+  const current = order.orderStatus;
+  const allowed = (ORDER_STATUS_TRANSITIONS[current] || []).filter(
+    (status) => !(status === 'cancelled' && order.paymentStatus === 'paid')
+  );
+  return [current, ...allowed];
+};
 
 export const AdminOrders: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -58,19 +97,29 @@ export const AdminOrders: React.FC = () => {
     setStatusNote('');
   };
 
+  const isPaymentEditable =
+    selectedOrder?.paymentMethod === 'cod' && selectedOrder?.paymentStatus !== 'refunded';
+
   const handleUpdateStatus = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedOrder) return;
 
+    const payload: Record<string, unknown> = {
+      orderStatus: newStatus,
+      courierName: courierName.trim(),
+      trackingNumber: trackingNumber.trim(),
+      estimatedDelivery: estimatedDelivery || null,
+      note: statusNote.trim() || undefined
+    };
+
+    // Online payment status is managed by Razorpay events; COD payment status
+    // can only move between pending and paid, and refunded is set by refund processing.
+    if (isPaymentEditable && newPaymentStatus !== selectedOrder.paymentStatus) {
+      payload.paymentStatus = newPaymentStatus;
+    }
+
     try {
-      await api.updateOrderStatus(selectedOrder._id, {
-        orderStatus: newStatus,
-        paymentStatus: newPaymentStatus,
-        courierName: courierName.trim(),
-        trackingNumber: trackingNumber.trim(),
-        estimatedDelivery: estimatedDelivery || null,
-        note: statusNote.trim() || undefined
-      });
+      await api.updateOrderStatus(selectedOrder._id, payload);
       setSelectedOrder(null);
       loadOrders(page);
     } catch (err: any) {
@@ -80,9 +129,34 @@ export const AdminOrders: React.FC = () => {
 
   const handleRefund = async () => {
     if (!selectedOrder) return;
-    const reason = window.prompt('Enter refund reason (optional):') ?? '';
+    if (selectedOrder.paymentStatus !== 'paid') {
+      alert('Only paid orders can be refunded.');
+      return;
+    }
+
+    const isCod = selectedOrder.paymentMethod === 'cod';
+    const reason = window.prompt('Enter refund reason (optional):');
+    if (reason === null) return;
+
+    let confirmManualCodRefund = false;
+    if (isCod) {
+      const confirmed = window.confirm(
+        'Cash on Delivery refund is manual — no money is returned automatically by the website.\n\n' +
+        'Have you already returned the cash to the customer? Select OK to record this manual refund. ' +
+        'This will mark the order as Refunded and restore stock/coupon usage.'
+      );
+      if (!confirmed) return;
+      confirmManualCodRefund = true;
+    } else {
+      const confirmed = window.confirm(
+        `Process an online refund of ₹${selectedOrder.pricing.total} through Razorpay for order ${selectedOrder.orderId}?`
+      );
+      if (!confirmed) return;
+    }
+
     try {
-      await api.refundOrder(selectedOrder.orderId, reason);
+      const response = await api.refundOrder(selectedOrder.orderId, reason.trim(), confirmManualCodRefund);
+      alert(response?.message || 'Refund processed successfully.');
       setSelectedOrder(null);
       loadOrders(page);
     } catch (err: any) {
@@ -278,32 +352,49 @@ export const AdminOrders: React.FC = () => {
                     onChange={(e) => setNewStatus(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold font-bold"
                   >
-                    <option value="placed">Order Placed</option>
-                    <option value="confirmed">Order Confirmed</option>
-                    <option value="processing">Processing</option>
-                    <option value="packed">Packed</option>
-                    <option value="shipped">Shipped</option>
-                    <option value="out_for_delivery">Out for Delivery</option>
-                    <option value="delivered">Delivered</option>
-                    <option value="cancelled">Cancelled</option>
-                    <option value="return_requested">Return Requested</option>
-                    <option value="returned">Returned</option>
-                    <option value="refunded">Refunded</option>
+                    {nextStatusOptions(selectedOrder).map((status) => (
+                      <option key={status} value={status}>
+                        {ORDER_STATUS_LABELS[status]}
+                        {status === selectedOrder.orderStatus ? ' (Current)' : ''}
+                      </option>
+                    ))}
                   </select>
+                  {nextStatusOptions(selectedOrder).length <= 1 && (
+                    <p className="mt-1 text-[10px] text-slate-500">
+                      This order is in a final state. Refunds are recorded with the Process Refund action.
+                    </p>
+                  )}
+                  {selectedOrder.orderStatus !== 'refunded' && ORDER_STATUS_TRANSITIONS[selectedOrder.orderStatus]?.includes('cancelled') && selectedOrder.paymentStatus === 'paid' && (
+                    <p className="mt-1 text-[10px] text-amber-700">
+                      Paid orders cannot be cancelled directly — process a refund instead.
+                    </p>
+                  )}
                 </div>
 
                 <div>
                   <label className="block font-bold text-forest uppercase mb-1">Payment Status</label>
-                  <select
-                    value={newPaymentStatus}
-                    onChange={(e) => setNewPaymentStatus(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold font-bold"
-                  >
-                    <option value="pending">Pending</option>
-                    <option value="paid">Paid</option>
-                    <option value="failed">Failed</option>
-                    <option value="refunded">Refunded</option>
-                  </select>
+                  {isPaymentEditable ? (
+                    <select
+                      value={newPaymentStatus}
+                      onChange={(e) => setNewPaymentStatus(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold font-bold"
+                    >
+                      {Array.from(new Set([selectedOrder.paymentStatus, 'pending', 'paid'])).map((status) => (
+                        <option key={status} value={status}>
+                          {status === 'paid' ? 'Paid' : status === 'pending' ? 'Pending' : status}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="w-full px-3 py-2 bg-slate-100 rounded-xl border border-slate-200 font-bold capitalize text-slate-600">
+                      {selectedOrder.paymentStatus}
+                      <span className="ml-2 text-[10px] font-semibold normal-case text-slate-500">
+                        {selectedOrder.paymentMethod === 'razorpay'
+                          ? '(managed automatically by Razorpay)'
+                          : '(locked after refund)'}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -354,10 +445,11 @@ export const AdminOrders: React.FC = () => {
                 {selectedOrder.paymentStatus === 'paid' && (
                   <button
                     type="button"
-                    onClick={handleRefund}
+                    onClick={() => void handleRefund()}
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-red-50 text-red-700 border border-red-200 font-bold hover:bg-red-100 transition"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" /> Process Refund
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    {selectedOrder.paymentMethod === 'cod' ? 'Record Manual COD Refund' : 'Process Razorpay Refund'}
                   </button>
                 )}
 

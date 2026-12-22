@@ -219,6 +219,10 @@ export const api = {
     const data = await send('/orders/track', { method: 'POST', headers: getHeaders(false, 'none'), body: JSON.stringify({ orderId, mobile }) });
     return data.data;
   },
+  async getOrder(orderId: string, mobile: string) {
+    const data = await get(`/orders/${encodeURIComponent(orderId)}?mobile=${encodeURIComponent(mobile)}`, 'none');
+    return data.data;
+  },
   async cancelCustomerOrder(orderId: string, payload: { mobile?: string; reason?: string }) {
     return send(`/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'POST', headers: getHeaders(false, 'customer'), body: JSON.stringify(payload) });
   },
@@ -280,8 +284,12 @@ export const api = {
     const data = await send(`/admin/orders/${encodeURIComponent(orderId)}/status`, { method: 'PUT', headers: getHeaders(false, 'admin'), body: JSON.stringify(updatePayload) });
     return data.data;
   },
-  async refundOrder(orderId: string, reason?: string) {
-    return send(`/payments/refund/${encodeURIComponent(orderId)}`, { method: 'POST', headers: getHeaders(false, 'admin'), body: JSON.stringify({ reason }) });
+  async refundOrder(orderId: string, reason?: string, confirmManualCodRefund = false) {
+    return send(`/payments/refund/${encodeURIComponent(orderId)}`, {
+      method: 'POST',
+      headers: getHeaders(false, 'admin'),
+      body: JSON.stringify({ reason, confirmManualCodRefund })
+    });
   },
   async getAdminCustomers(params?: Record<string, string>) {
     const data = await get(`/admin/customers${query(params)}`, 'admin');

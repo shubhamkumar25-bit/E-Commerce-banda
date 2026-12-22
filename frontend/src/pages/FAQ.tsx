@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChevronDown, Mail, Phone } from 'lucide-react';
+import { SITE } from '../config/site';
 
 export const FAQ: React.FC = () => {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
@@ -11,7 +13,7 @@ export const FAQ: React.FC = () => {
     { q: 'What are the ingredients?', a: 'See the complete brand-supplied ingredient names and quantities on the Ingredients page. The quantities are shown as supplied and are not independently validated.' },
     { q: 'How should I use the product?', a: 'Usage instructions have not been confirmed here. Follow the directions printed on the product packaging and consult a qualified dental professional if you have questions.' },
     { q: 'How can I place an order?', a: 'Visit the product page to see current availability and configured pricing. Checkout options depend on the store configuration.' },
-    { q: 'What are the shipping and return policies?', a: 'Shipping and return details are subject to the current store configuration. Please contact the brand before ordering if you need confirmation.' }
+    { q: 'What are the shipping and return policies?', a: `We dispatch pan-India from Banda, Uttar Pradesh. Shipping charges and free-shipping eligibility are shown at checkout, and Cash on Delivery is available only when enabled. See the Shipping & Delivery Policy and Return & Refund Policy pages for full details, or contact us at ${SITE.email} / ${SITE.phoneDisplay}.` }
   ];
 
   return (
@@ -52,6 +54,25 @@ export const FAQ: React.FC = () => {
             )}
           </div>
         ))}
+      </div>
+
+      <div className="bg-white rounded-2xl border border-cream-dark p-5 text-xs sm:text-sm text-slate-600 space-y-2">
+        <p className="font-serif font-bold text-forest">Still have a question?</p>
+        <p>
+          Read our{' '}
+          <Link to="/policies/shipping" className="text-forest font-bold underline">Shipping &amp; Delivery Policy</Link>
+          {' '}and{' '}
+          <Link to="/policies/refund" className="text-forest font-bold underline">Return &amp; Refund Policy</Link>,
+          or reach our Banda, Uttar Pradesh team:
+        </p>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1">
+          <a href={`tel:${SITE.phone}`} className="flex items-center gap-1.5 font-semibold text-forest hover:text-gold transition">
+            <Phone className="w-3.5 h-3.5 text-gold" /> {SITE.phoneDisplay}
+          </a>
+          <a href={`mailto:${SITE.email}`} className="flex items-center gap-1.5 font-semibold text-forest hover:text-gold transition">
+            <Mail className="w-3.5 h-3.5 text-gold" /> {SITE.email}
+          </a>
+        </div>
       </div>
     </div>
   );

@@ -37,6 +37,7 @@ export interface IOrder extends Document {
     total: number;
   };
   couponCode?: string;
+  cartId?: string;
   paymentMethod: 'razorpay' | 'cod';
   paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
   razorpayOrderId?: string;
@@ -53,7 +54,9 @@ export interface IOrder extends Document {
   notes?: string;
   cancellationReason?: string;
   returnReason?: string;
+  refundId?: string;
   stockRestored?: boolean;
+  couponRestored?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -93,6 +96,7 @@ const orderSchema = new Schema<IOrder>({
     total: { type: Number, required: true }
   },
   couponCode: String,
+  cartId: String,
   paymentMethod: { type: String, enum: ['razorpay', 'cod'], required: true },
   paymentStatus: {
     type: String,
@@ -129,7 +133,9 @@ const orderSchema = new Schema<IOrder>({
   notes: String,
   cancellationReason: String,
   returnReason: String,
-  stockRestored: { type: Boolean, default: false }
+  refundId: String,
+  stockRestored: { type: Boolean, default: false },
+  couponRestored: { type: Boolean, default: false }
 }, { timestamps: true });
 
 orderSchema.index({ 'customer.mobile': 1 });

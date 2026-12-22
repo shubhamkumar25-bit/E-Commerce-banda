@@ -1,26 +1,33 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
-import Razorpay from 'razorpay';
 import { Order } from '../models/Order';
 import { Payment } from '../models/Payment';
 import { Cart } from '../models/Cart';
 import { adminAuth } from '../middleware/auth';
+import { paymentLimiter } from '../middleware/rateLimit';
+import { findOrderForRefund, processOrderRefund } from '../services/refundService';
 
 const router = Router();
 
 // POST /api/payments/verify — Server-side signature verification
-router.post('/verify', async (req: Request, res: Response): Promise<void> => {
+router.post('/verify', paymentLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId, cartId } = req.body;
 
-    if (!orderId) {
+    if (typeof orderId !== 'string' || !orderId.trim()) {
       res.status(400).json({ success: false, message: 'Order ID is required' });
       return;
     }
 
-    const order = await Order.findOne({ orderId });
+    const normalizedOrderId = orderId.trim().toUpperCase();
+    const order = await Order.findOne({ orderId: normalizedOrderId });
     if (!order) {
       res.status(404).json({ success: false, message: 'Order not found' });
+      return;
+    }
+
+    if (order.paymentStatus === 'refunded') {
+      res.status(409).json({ success: false, message: 'This order has already been refunded and cannot be verified as paid.' });
       return;
     }
 
@@ -54,14 +61,14 @@ router.post('/verify', async (req: Request, res: Response): Promise<void> => {
     const receivedSignature = Buffer.from(String(razorpay_signature), 'hex');
     if (receivedSignature.length !== expectedSignature.length || !crypto.timingSafeEqual(receivedSignature, expectedSignature)) {
       await Order.findOneAndUpdate(
-        { orderId },
+        { orderId: normalizedOrderId, paymentStatus: { $nin: ['paid', 'refunded'] } },
         {
           paymentStatus: 'failed',
           $push: { statusHistory: { status: 'failed', timestamp: new Date(), note: 'Payment signature mismatch' } }
         }
       );
       await Payment.findOneAndUpdate(
-        { orderId },
+        { orderId: normalizedOrderId, status: { $nin: ['paid', 'refunded'] } },
         { status: 'failed', failureReason: 'Payment signature mismatch' }
       );
       res.status(400).json({ success: false, message: 'Payment verification failed: Invalid signature' });
@@ -70,17 +77,31 @@ router.post('/verify', async (req: Request, res: Response): Promise<void> => {
 
     order.paymentStatus = 'paid';
     order.razorpayPaymentId = razorpay_payment_id;
-    order.orderStatus = 'confirmed';
-    order.statusHistory.push({
-      status: 'confirmed',
-      timestamp: new Date(),
-      note: `Payment confirmed via Razorpay (Payment ID: ${razorpay_payment_id})`
-    });
+    if (order.orderStatus === 'placed') {
+      order.orderStatus = 'confirmed';
+      order.statusHistory.push({
+        status: 'confirmed',
+        timestamp: new Date(),
+        note: `Payment confirmed via Razorpay (Payment ID: ${razorpay_payment_id})`
+      });
+    } else if (order.orderStatus === 'cancelled') {
+      order.statusHistory.push({
+        status: 'payment_received',
+        timestamp: new Date(),
+        note: `Payment received for a cancelled order (Payment ID: ${razorpay_payment_id}). Review for refund.`
+      });
+    } else {
+      order.statusHistory.push({
+        status: order.orderStatus,
+        timestamp: new Date(),
+        note: `Payment confirmed via Razorpay (Payment ID: ${razorpay_payment_id})`
+      });
+    }
 
     await order.save();
 
     await Payment.findOneAndUpdate(
-      { orderId },
+      { orderId: normalizedOrderId },
       {
         status: 'paid',
         razorpayPaymentId: razorpay_payment_id,
@@ -88,8 +109,9 @@ router.post('/verify', async (req: Request, res: Response): Promise<void> => {
       }
     );
 
-    if (typeof cartId === 'string' && cartId.trim()) {
-      await Cart.findOneAndUpdate({ cartId: cartId.trim() }, { $set: { items: [] }, $unset: { couponCode: 1 } });
+    const cartToClear = order.cartId || (typeof cartId === 'string' ? cartId.trim() : '');
+    if (cartToClear) {
+      await Cart.findOneAndUpdate({ cartId: cartToClear }, { $set: { items: [] }, $unset: { couponCode: 1 } });
     }
 
     res.json({
@@ -102,7 +124,7 @@ router.post('/verify', async (req: Request, res: Response): Promise<void> => {
     });
   } catch (error: any) {
     console.error('Payment verification error:', error);
-    res.status(500).json({ success: false, message: error.message || 'Payment verification failed' });
+    res.status(500).json({ success: false, message: 'Payment verification failed. Please contact support.' });
   }
 });
 
@@ -142,34 +164,60 @@ router.post('/webhook', async (req: Request, res: Response): Promise<void> => {
       const payment = payload.payload?.payment?.entity;
       if (payment?.order_id) {
         const order = await Order.findOne({ razorpayOrderId: payment.order_id });
-        if (order && order.paymentStatus !== 'paid') {
-          order.paymentStatus = 'paid';
-          order.razorpayPaymentId = payment.id;
-          if (order.orderStatus === 'placed') {
-            order.orderStatus = 'confirmed';
-            order.statusHistory.push({
-              status: 'confirmed',
-              timestamp: new Date(),
-              note: `Payment captured via Razorpay webhook (Payment ID: ${payment.id})`
-            });
+        if (order) {
+          const expectedAmount = Math.round(order.pricing.total * 100);
+          const currency = String(payment.currency || 'INR').toUpperCase();
+          if (Number(payment.amount) !== expectedAmount || currency !== 'INR') {
+            console.error(
+              `Webhook amount mismatch for order ${order.orderId}: expected ${expectedAmount} INR, got ${payment.amount} ${currency}`
+            );
+            res.json({ status: 'ok' });
+            return;
           }
-          await order.save();
+
+          if (order.paymentStatus !== 'paid' && order.paymentStatus !== 'refunded') {
+            const orderUpdate: Record<string, any> = {
+              paymentStatus: 'paid',
+              razorpayPaymentId: payment.id
+            };
+            let historyNote = `Payment captured via Razorpay webhook (Payment ID: ${payment.id})`;
+            if (order.orderStatus === 'placed') {
+              orderUpdate.orderStatus = 'confirmed';
+            } else if (order.orderStatus === 'cancelled') {
+              historyNote = `Payment captured for a cancelled order via Razorpay webhook (Payment ID: ${payment.id}). Review for refund.`;
+            } else {
+              orderUpdate.orderStatus = order.orderStatus;
+            }
+
+            await Order.findOneAndUpdate(
+              { _id: order._id, paymentStatus: { $nin: ['paid', 'refunded'] } },
+              {
+                $set: orderUpdate,
+                $push: {
+                  statusHistory: order.orderStatus === 'placed'
+                    ? { status: 'confirmed', timestamp: new Date(), note: historyNote }
+                    : { status: order.orderStatus, timestamp: new Date(), note: historyNote }
+                }
+              }
+            );
+          }
+
+          await Payment.findOneAndUpdate(
+            { razorpayOrderId: payment.order_id, status: { $ne: 'refunded' } },
+            {
+              status: 'paid',
+              razorpayPaymentId: payment.id,
+              razorpaySignatureVerified: true,
+              $push: { webhookEvents: { event, receivedAt: new Date(), payloadSummary: payment.id } }
+            }
+          );
         }
-        await Payment.findOneAndUpdate(
-          { razorpayOrderId: payment.order_id },
-          {
-            status: 'paid',
-            razorpayPaymentId: payment.id,
-            razorpaySignatureVerified: true,
-            $push: { webhookEvents: { event, receivedAt: new Date(), payloadSummary: payment.id } }
-          }
-        );
       }
     } else if (event === 'payment.failed') {
       const payment = payload.payload?.payment?.entity;
       if (payment?.order_id) {
         await Order.findOneAndUpdate(
-          { razorpayOrderId: payment.order_id, paymentStatus: { $ne: 'paid' } },
+          { razorpayOrderId: payment.order_id, paymentStatus: { $nin: ['paid', 'refunded'] } },
           {
             paymentStatus: 'failed',
             $push: {
@@ -182,7 +230,7 @@ router.post('/webhook', async (req: Request, res: Response): Promise<void> => {
           }
         );
         await Payment.findOneAndUpdate(
-          { razorpayOrderId: payment.order_id },
+          { razorpayOrderId: payment.order_id, status: { $nin: ['paid', 'refunded'] } },
           {
             status: 'failed',
             failureReason: payment.error_description || 'Razorpay payment failed',
@@ -202,57 +250,28 @@ router.post('/webhook', async (req: Request, res: Response): Promise<void> => {
 // POST /api/payments/refund/:orderId (Admin)
 router.post('/refund/:orderId', adminAuth, async (req: Request, res: Response): Promise<void> => {
   try {
-    const order = await Order.findOne({ orderId: req.params.orderId });
+    const order = await findOrderForRefund(req.params.orderId.trim().toUpperCase());
     if (!order) {
       res.status(404).json({ success: false, message: 'Order not found' });
       return;
     }
 
-    if (order.paymentStatus !== 'paid') {
-      res.status(400).json({ success: false, message: 'Only paid orders can be refunded' });
-      return;
-    }
-
-    const keyId = process.env.RAZORPAY_KEY_ID?.trim();
-    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
-    let refundId: string | undefined;
-
-    if (order.paymentMethod === 'razorpay' && order.razorpayPaymentId && keyId && keySecret && !keyId.includes('placeholder')) {
-      const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
-      const rpRefund = await razorpay.payments.refund(order.razorpayPaymentId, {
-        amount: Math.round(order.pricing.total * 100),
-        notes: { reason: req.body.reason || 'Admin initiated refund' }
-      });
-      refundId = rpRefund.id;
-    }
-
-    order.paymentStatus = 'refunded';
-    order.orderStatus = 'refunded';
-    order.statusHistory.push({
-      status: 'refunded',
-      timestamp: new Date(),
-      note: req.body.reason ? `Refund processed: ${req.body.reason}` : 'Refund processed by Admin'
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : undefined;
+    const result = await processOrderRefund(order, reason, {
+      confirmManualCodRefund: req.body?.confirmManualCodRefund === true
     });
-
-    await order.save();
-
-    await Payment.findOneAndUpdate(
-      { orderId: order.orderId },
-      {
-        status: 'refunded',
-        refundId,
-        refundAmount: order.pricing.total,
-        refundReason: req.body.reason || 'Admin initiated refund'
-      }
-    );
 
     res.json({
       success: true,
-      message: 'Refund recorded and order updated successfully',
+      message: result.alreadyRefunded
+        ? 'Order was already refunded'
+        : 'Refund processed and order updated successfully',
       data: order
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Refund failed' });
+    const status = typeof error?.status === 'number' ? error.status : 500;
+    if (status >= 500) console.error('Refund error:', error);
+    res.status(status).json({ success: false, message: error?.message || 'Refund failed' });
   }
 });
 

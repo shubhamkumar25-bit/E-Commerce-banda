@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 
 export const AdminLogin: React.FC = () => {
-  const [email, setEmail] = useState('jeevanshailipvtltd@gmail.com');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

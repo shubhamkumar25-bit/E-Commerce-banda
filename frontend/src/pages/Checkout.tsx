@@ -224,6 +224,25 @@ export const Checkout: React.FC = () => {
       }
 
       if (paymentMethod === 'razorpay') {
+        const mobileForOrder = formData.mobile.trim();
+        const successUrl = `/order-success/${createdOrder.orderId}?mobile=${encodeURIComponent(mobileForOrder)}`;
+        let paymentFinished = false;
+
+        // If the customer closes/fails the Razorpay popup, cancel the unpaid order
+        // so its stock and coupon reservation are released immediately.
+        const releaseUnpaidOrder = async () => {
+          try {
+            await api.cancelCustomerOrder(createdOrder.orderId, {
+              mobile: mobileForOrder,
+              reason: 'Payment not completed in Razorpay checkout'
+            });
+          } catch {
+            // The order may already have been paid/captured; reconciliation happens
+            // on the order success/tracking pages and via Razorpay webhooks.
+          }
+          idempotencyKeyRef.current = crypto.randomUUID();
+        };
+
         const options = {
           key: createdOrder.razorpayKeyId,
           amount: Math.round(createdOrder.total * 100),
@@ -233,6 +252,7 @@ export const Checkout: React.FC = () => {
           image: '/jeevan-shaili-logo.png',
           order_id: createdOrder.razorpayOrderId,
           handler: async function (response: any) {
+            paymentFinished = true;
             try {
               await api.verifyPayment({
                 razorpay_order_id: response.razorpay_order_id,
@@ -242,10 +262,13 @@ export const Checkout: React.FC = () => {
                 cartId
               });
               clearCart();
-              navigate(`/order-success/${createdOrder.orderId}?mobile=${encodeURIComponent(formData.mobile.trim())}`);
+              navigate(successUrl);
             } catch {
-              setErrorMessage('Payment verification failed. Please contact customer support with your Order ID.');
+              // Do not create a duplicate order on retry. Navigate to the order
+              // status page, which checks the live payment state from the server.
+              idempotencyKeyRef.current = crypto.randomUUID();
               setIsSubmitting(false);
+              navigate(successUrl);
             }
           },
           prefill: {
@@ -255,19 +278,23 @@ export const Checkout: React.FC = () => {
           },
           theme: { color: '#174D35' },
           modal: {
-            ondismiss: function () {
+            ondismiss: async function () {
+              if (paymentFinished) return;
+              paymentFinished = true;
+              await releaseUnpaidOrder();
               setIsSubmitting(false);
-              idempotencyKeyRef.current = crypto.randomUUID();
-              setErrorMessage('Payment was cancelled. You can retry payment or choose Cash on Delivery.');
+              setErrorMessage('Payment was cancelled. Your previous unpaid order was released — you can retry payment or choose Cash on Delivery. If money was deducted, please check Track Order before retrying.');
             }
           }
         };
 
         const rzp = new window.Razorpay(options);
-        rzp.on('payment.failed', function (response: any) {
+        rzp.on('payment.failed', async function (response: any) {
+          if (paymentFinished) return;
+          paymentFinished = true;
+          await releaseUnpaidOrder();
           setIsSubmitting(false);
-          idempotencyKeyRef.current = crypto.randomUUID();
-          setErrorMessage(`Payment failed: ${response.error?.description || 'Transaction declined'}`);
+          setErrorMessage(`Payment failed: ${response.error?.description || 'Transaction declined'}. Your unpaid order was released — you can try again.`);
         });
         rzp.open();
       }

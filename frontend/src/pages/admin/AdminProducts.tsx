@@ -11,7 +11,9 @@ import {
   Star,
   AlertCircle,
   CheckCircle2,
-  Loader2
+  Loader2,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { api, resolveImageUrl, resolveProductImage } from '../../services/api';
 import { Product, Category, ProductImageAsset } from '../../types';
@@ -23,7 +25,11 @@ export const AdminProducts: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
@@ -59,20 +65,39 @@ export const AdminProducts: React.FC = () => {
   const replaceIndexRef = useRef<number | null>(null);
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
 
-  const loadData = () => {
+  const loadData = (targetPage = page, term = searchTerm) => {
     setLoading(true);
-    Promise.all([api.getAdminProducts({ limit: '100' }), api.getAdminCategories()])
+    const params: Record<string, string> = { page: String(targetPage), limit: '20' };
+    if (term) params.search = term;
+
+    Promise.all([api.getAdminProducts(params), api.getAdminCategories()])
       .then(([prodData, catData]) => {
+        const serverPages = Math.max(1, prodData.pages || 1);
+        if (targetPage > serverPages) {
+          setPage(serverPages);
+          return;
+        }
         setProducts(prodData.products || []);
+        setTotal(prodData.total ?? (prodData.products || []).length);
+        setPages(serverPages);
         setCategories(catData || []);
         setLoading(false);
       })
       .catch(() => setLoading(false));
   };
 
+  // Debounce search typing so the server-side query only runs after a short pause
   useEffect(() => {
-    loadData();
-  }, []);
+    const timer = window.setTimeout(() => {
+      setSearchTerm(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    loadData(page, searchTerm);
+  }, [page, searchTerm]);
 
   const cleanupPendingPreviews = (urls: string[]) => {
     urls.forEach((u) => {
@@ -340,11 +365,6 @@ export const AdminProducts: React.FC = () => {
     }
   };
 
-  const filtered = products.filter((p) =>
-    p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (p.sku && p.sku.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -368,14 +388,14 @@ export const AdminProducts: React.FC = () => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search products by name or SKU..."
             className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 rounded-xl border border-slate-200 focus:outline-none focus:border-gold"
           />
         </div>
         <span className="text-xs font-bold text-slate-500">
-          Showing {filtered.length} product(s)
+          {total} product(s){searchTerm ? ` matching "${searchTerm}"` : ''} • Page {page} of {pages}
         </span>
       </div>
 
@@ -395,7 +415,13 @@ export const AdminProducts: React.FC = () => {
             <tbody className="divide-y divide-slate-100 font-medium">
               {loading ? (
                 <tr><td colSpan={6} className="py-8 text-center text-slate-400">Loading products…</td></tr>
-              ) : filtered.map((prod) => (
+              ) : products.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 text-center text-slate-400">
+                    {searchTerm ? `No products match "${searchTerm}".` : 'No products added yet.'}
+                  </td>
+                </tr>
+              ) : products.map((prod) => (
                 <tr key={prod._id} className="hover:bg-slate-50/80 transition">
                   <td className="py-4 px-6 flex items-center gap-3">
                     <img
@@ -468,6 +494,32 @@ export const AdminProducts: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        {pages > 1 && (
+          <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span className="text-slate-500">
+              Showing {products.length} of {total} products
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage(page - 1)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 disabled:opacity-40 flex items-center gap-1"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" /> Prev
+              </button>
+              <button
+                type="button"
+                disabled={page >= pages || loading}
+                onClick={() => setPage(page + 1)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 disabled:opacity-40 flex items-center gap-1"
+              >
+                Next <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Add / Edit Product Modal */}

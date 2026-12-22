@@ -1,8 +1,11 @@
 import { Router, Request, Response } from 'express';
+import mongoose from 'mongoose';
 import { Product, IProductImageAsset } from '../models/Product';
 import { Category } from '../models/Category';
 import { adminAuth } from '../middleware/auth';
 import { upload } from '../middleware/upload';
+import { parsePagination } from '../utils/pagination';
+import { escapeRegex, parseSearchTerm } from '../utils/safeRegex';
 import {
   uploadImageBuffer,
   deleteCloudinaryImage,
@@ -212,17 +215,29 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       query.isBestSeller = true;
     }
 
-    if (minPrice || maxPrice) {
+    const parsedMinPrice = minPrice !== undefined && minPrice !== '' ? Number(minPrice) : undefined;
+    const parsedMaxPrice = maxPrice !== undefined && maxPrice !== '' ? Number(maxPrice) : undefined;
+    if (
+      (parsedMinPrice !== undefined && (!Number.isFinite(parsedMinPrice) || parsedMinPrice < 0)) ||
+      (parsedMaxPrice !== undefined && (!Number.isFinite(parsedMaxPrice) || parsedMaxPrice < 0)) ||
+      (parsedMinPrice !== undefined && parsedMaxPrice !== undefined && parsedMinPrice > parsedMaxPrice)
+    ) {
+      res.status(400).json({ success: false, message: 'Enter a valid price range.' });
+      return;
+    }
+    if (parsedMinPrice !== undefined || parsedMaxPrice !== undefined) {
       query.price = {};
-      if (minPrice) query.price.$gte = Number(minPrice);
-      if (maxPrice) query.price.$lte = Number(maxPrice);
+      if (parsedMinPrice !== undefined) query.price.$gte = parsedMinPrice;
+      if (parsedMaxPrice !== undefined) query.price.$lte = parsedMaxPrice;
     }
 
-    if (search) {
+    const searchTerm = parseSearchTerm(search);
+    if (searchTerm) {
+      const pattern = escapeRegex(searchTerm);
       query.$or = [
-        { name: { $regex: search as string, $options: 'i' } },
-        { shortDescription: { $regex: search as string, $options: 'i' } },
-        { tags: { $in: [new RegExp(search as string, 'i')] } }
+        { name: { $regex: pattern, $options: 'i' } },
+        { shortDescription: { $regex: pattern, $options: 'i' } },
+        { tags: { $regex: pattern, $options: 'i' } }
       ];
     }
 
@@ -233,9 +248,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     if (sort === 'rating') sortObj = { averageRating: -1 };
     if (sort === 'newest') sortObj = { createdAt: -1 };
 
-    const pageNum = Math.max(1, Number(page) || 1);
-    const limitNum = Math.min(50, Math.max(1, Number(limit) || 12));
-    const skip = (pageNum - 1) * limitNum;
+    const { page: pageNum, limit: limitNum, skip } = parsePagination(page, limit, 12, 50);
     const total = await Product.countDocuments(query);
     const products = await Product.find(query)
       .populate('category', 'name slug')
@@ -310,6 +323,7 @@ router.post('/', adminAuth, upload.array('images', 8), async (req: Request, res:
 
     for (const candidate of rawUrlCandidates) {
       if (isTemporaryOrInvalidUrl(candidate)) {
+        await Promise.all(newlyUploaded.map((item) => deleteCloudinaryImage(item.publicId)));
         res.status(400).json({ success: false, message: 'Temporary blob or local browser file paths cannot be saved.' });
         return;
       }
@@ -342,7 +356,41 @@ router.post('/', adminAuth, upload.array('images', 8), async (req: Request, res:
           : [];
     }
 
-    const baseSlug = String(req.body.name || 'product')
+    const name = String(req.body.name || '').trim();
+    const categoryId = String(req.body.category || '').trim();
+    const price = Number(req.body.price);
+    const salePrice = req.body.salePrice !== undefined && req.body.salePrice !== '' && req.body.salePrice !== null
+      ? Number(req.body.salePrice)
+      : undefined;
+    const stock = Number(req.body.stock ?? 0);
+
+    if (!name || name.length > 160) {
+      await Promise.all(newlyUploaded.map((item) => deleteCloudinaryImage(item.publicId)));
+      res.status(400).json({ success: false, message: 'Product name is required (max 160 characters).' });
+      return;
+    }
+    if (!mongoose.isValidObjectId(categoryId) || !(await Category.exists({ _id: categoryId }))) {
+      await Promise.all(newlyUploaded.map((item) => deleteCloudinaryImage(item.publicId)));
+      res.status(400).json({ success: false, message: 'Select a valid product category.' });
+      return;
+    }
+    if (!Number.isFinite(price) || price <= 0) {
+      await Promise.all(newlyUploaded.map((item) => deleteCloudinaryImage(item.publicId)));
+      res.status(400).json({ success: false, message: 'Price must be a positive number.' });
+      return;
+    }
+    if (salePrice !== undefined && (!Number.isFinite(salePrice) || salePrice <= 0 || salePrice >= price)) {
+      await Promise.all(newlyUploaded.map((item) => deleteCloudinaryImage(item.publicId)));
+      res.status(400).json({ success: false, message: 'Sale price must be a positive number lower than the regular price.' });
+      return;
+    }
+    if (!Number.isInteger(stock) || stock < 0) {
+      await Promise.all(newlyUploaded.map((item) => deleteCloudinaryImage(item.publicId)));
+      res.status(400).json({ success: false, message: 'Stock must be a whole number of zero or more.' });
+      return;
+    }
+
+    const baseSlug = name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'product';
@@ -354,24 +402,24 @@ router.post('/', adminAuth, upload.array('images', 8), async (req: Request, res:
     }
 
     const product = await Product.create({
-      name: String(req.body.name || '').trim(),
+      name,
       slug,
       shortDescription: String(req.body.shortDescription || '').trim(),
       description: String(req.body.description || '').trim(),
-      category: req.body.category,
+      category: categoryId,
       image: primaryImage,
       cloudinaryPublicId: primaryPublicId,
       imageAssets,
       images,
-      price: Number(req.body.price),
-      salePrice: req.body.salePrice ? Number(req.body.salePrice) : undefined,
+      price,
+      salePrice,
       volume: req.body.volume ? String(req.body.volume).trim() : '100 g',
       ingredients,
       howToUse: req.body.howToUse ? String(req.body.howToUse).trim() : '',
       storage: req.body.storage ? String(req.body.storage).trim() : '',
       manufacturingInfo: req.body.manufacturingInfo ? String(req.body.manufacturingInfo).trim() : '',
       expiryInfo: req.body.expiryInfo ? String(req.body.expiryInfo).trim() : '',
-      stock: Number(req.body.stock || 0),
+      stock,
       sku: req.body.sku ? String(req.body.sku).trim() : '',
       isFeatured: req.body.isFeatured === 'true' || req.body.isFeatured === true,
       isBestSeller: req.body.isBestSeller === 'true' || req.body.isBestSeller === true,
@@ -397,6 +445,46 @@ router.put('/:id', adminAuth, upload.array('images', 8), async (req: Request, re
     if (!product) {
       res.status(404).json({ success: false, message: 'Product not found' });
       return;
+    }
+
+    if (req.body.name !== undefined) {
+      const name = String(req.body.name).trim();
+      if (!name || name.length > 160) {
+        res.status(400).json({ success: false, message: 'Product name is required (max 160 characters).' });
+        return;
+      }
+    }
+    if (req.body.category !== undefined) {
+      const categoryId = String(req.body.category || '').trim();
+      if (!mongoose.isValidObjectId(categoryId) || !(await Category.exists({ _id: categoryId }))) {
+        res.status(400).json({ success: false, message: 'Select a valid product category.' });
+        return;
+      }
+    }
+
+    const effectivePrice = req.body.price !== undefined ? Number(req.body.price) : Number(product.price);
+    if (!Number.isFinite(effectivePrice) || effectivePrice <= 0) {
+      res.status(400).json({ success: false, message: 'Price must be a positive number.' });
+      return;
+    }
+    if (req.body.salePrice !== undefined) {
+      if (req.body.salePrice !== '' && req.body.salePrice !== null) {
+        const salePrice = Number(req.body.salePrice);
+        if (!Number.isFinite(salePrice) || salePrice <= 0 || salePrice >= effectivePrice) {
+          res.status(400).json({ success: false, message: 'Sale price must be a positive number lower than the regular price.' });
+          return;
+        }
+      }
+    } else if (product.salePrice !== undefined && product.salePrice !== null && Number(product.salePrice) >= effectivePrice) {
+      res.status(400).json({ success: false, message: 'Sale price must be lower than the regular price.' });
+      return;
+    }
+    if (req.body.stock !== undefined) {
+      const stock = Number(req.body.stock);
+      if (!Number.isInteger(stock) || stock < 0) {
+        res.status(400).json({ success: false, message: 'Stock must be a whole number of zero or more.' });
+        return;
+      }
     }
 
     const oldAssetPool: Array<{ publicId?: string; url?: string }> = [];
@@ -452,6 +540,7 @@ router.put('/:id', adminAuth, upload.array('images', 8), async (req: Request, re
 
       for (const u of extraUrls) {
         if (isTemporaryOrInvalidUrl(u)) {
+          await Promise.all(newlyUploaded.map((item) => deleteCloudinaryImage(item.publicId)));
           res.status(400).json({ success: false, message: 'Temporary blob or local browser file paths cannot be saved.' });
           return;
         }
