@@ -1,6 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { Order } from '../../models/Order';
 import { User } from '../../models/User';
+import { parsePagination } from '../../utils/pagination';
+import { escapeRegex, parseSearchTerm } from '../../utils/safeRegex';
 
 const router = Router();
 
@@ -11,8 +13,9 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     const matchStage: any = {};
     const userMatch: any = { isGuest: false };
 
-    if (search) {
-      const regex = { $regex: search as string, $options: 'i' };
+    const searchTerm = parseSearchTerm(search);
+    if (searchTerm) {
+      const regex = { $regex: escapeRegex(searchTerm), $options: 'i' };
       matchStage.$or = [
         { 'customer.name': regex },
         { 'customer.mobile': regex },
@@ -74,14 +77,12 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     }
 
     const allCustomers = Array.from(mergedMap.values());
-    const pageNum = Math.max(1, Number(page) || 1);
-    const limitNum = Math.min(100, Math.max(1, Number(limit) || 20));
-    const start = (pageNum - 1) * limitNum;
+    const { page: pageNum, limit: limitNum, skip } = parsePagination(page, limit, 20, 100);
 
     res.json({
       success: true,
       data: {
-        customers: allCustomers.slice(start, start + limitNum),
+        customers: allCustomers.slice(skip, skip + limitNum),
         total: allCustomers.length,
         page: pageNum,
         pages: Math.ceil(allCustomers.length / limitNum)

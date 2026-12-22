@@ -1,7 +1,7 @@
 export const SITE = {
   name: 'Jeevan Shaili Ayurveda',
   companyName: 'JEEVAN SHAILI PVT. LTD.',
-  founder: 'PUSHPENDRA KUMAR RAJPOOT',
+  founder: 'Pushpendra Kumar Rajpoot',
   developer: 'Shubham Kumar Yadav',
   phone: '+917607033877',
   phoneDisplay: '+91 7607033877',

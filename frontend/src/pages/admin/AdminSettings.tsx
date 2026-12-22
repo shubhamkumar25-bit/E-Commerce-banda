@@ -40,13 +40,32 @@ export const AdminSettings: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const shippingChargeRaw = String(settings.shippingCharge).trim();
+    const freeShippingRaw = String(settings.freeShippingMinimum).trim();
+    const shippingCharge = Number(shippingChargeRaw);
+    const freeShippingMinimum = Number(freeShippingRaw);
+
+    if (shippingChargeRaw === '' || !Number.isFinite(shippingCharge) || shippingCharge < 0) {
+      alert('Please enter a valid Standard Delivery Fee of 0 or more.');
+      return;
+    }
+    if (freeShippingRaw === '' || !Number.isFinite(freeShippingMinimum) || freeShippingMinimum < 0) {
+      alert('Please enter a valid Free Shipping Order Minimum of 0 or more.');
+      return;
+    }
+
     setSaving(true);
     setSaved(false);
     try {
       await api.saveAdminSettings({
-        ...settings,
-        shippingCharge: Number(settings.shippingCharge),
-        freeShippingMinimum: Number(settings.freeShippingMinimum)
+        brandName: settings.brandName.trim(),
+        phone: settings.phone.trim(),
+        email: settings.email.trim(),
+        location: settings.location.trim(),
+        shippingCharge,
+        freeShippingMinimum,
+        codEnabled: settings.codEnabled
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);

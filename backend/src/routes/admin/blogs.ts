@@ -9,7 +9,8 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     const blogs = await Blog.find().sort({ createdAt: -1 });
     res.json({ success: true, data: blogs });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Server error' });
+    console.error('Admin load blogs error:', error);
+    res.status(500).json({ success: false, message: 'Unable to load blogs.' });
   }
 });
 
@@ -30,7 +31,8 @@ router.patch('/:id/toggle-publish', async (req: Request, res: Response): Promise
 
     res.json({ success: true, message: `Blog ${blog.isPublished ? 'published' : 'unpublished'}`, data: blog });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Server error' });
+    console.error('Toggle blog publish error:', error);
+    res.status(500).json({ success: false, message: 'Unable to update blog publish status.' });
   }
 });
 

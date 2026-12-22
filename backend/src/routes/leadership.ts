@@ -21,6 +21,12 @@ const isTemporaryOrInvalidUrl = (url: string): boolean => {
   );
 };
 
+const parseDisplayOrder = (raw: unknown): number => {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.floor(value));
+};
+
 const sanitizeSocialUrl = (raw: unknown): string => {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim();
@@ -172,7 +178,7 @@ router.post('/', adminAuth, upload.single('image'), async (req: Request, res: Re
       cloudinaryPublicId,
       socialLinks: parseSocialLinks(req.body.socialLinks),
       isFeatured: req.body.isFeatured === 'true' || req.body.isFeatured === true,
-      displayOrder: Math.max(0, Number(req.body.displayOrder || 0)),
+      displayOrder: parseDisplayOrder(req.body.displayOrder),
       isActive: req.body.isActive === undefined ? true : (req.body.isActive === 'true' || req.body.isActive === true)
     });
 
@@ -259,7 +265,7 @@ router.put('/:id', adminAuth, upload.single('image'), async (req: Request, res: 
       updateData.isFeatured = req.body.isFeatured === 'true' || req.body.isFeatured === true;
     }
     if (req.body.displayOrder !== undefined) {
-      updateData.displayOrder = Math.max(0, Number(req.body.displayOrder || 0));
+      updateData.displayOrder = parseDisplayOrder(req.body.displayOrder);
     }
     if (req.body.isActive !== undefined) {
       updateData.isActive = req.body.isActive === 'true' || req.body.isActive === true;

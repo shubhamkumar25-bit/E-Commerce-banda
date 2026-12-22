@@ -137,7 +137,7 @@ export const Footer: React.FC = () => {
 
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-cream/70">
           <span>© 2026 {SITE.companyName} All Rights Reserved.</span>
-          <span>Founded by Pushpendra Kumar Rajpoot • Developed by {SITE.developer}</span>
+          <span>Founded by {SITE.founder} • Developed by {SITE.developer}</span>
         </div>
       </div>
     </footer>

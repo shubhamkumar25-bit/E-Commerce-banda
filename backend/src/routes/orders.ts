@@ -8,25 +8,17 @@ import { WebsiteSettings } from '../models/WebsiteSettings';
 import { generateOrderId } from '../utils/generateOrderId';
 import { AuthRequest, customerAuth, optionalCustomerAuth } from '../middleware/auth';
 import { isDatabaseConnected } from '../config/database';
+import { orderLimiter } from '../middleware/rateLimit';
+import { releaseOrderReservations } from '../services/orderReservations';
 import Razorpay from 'razorpay';
 
 const router = Router();
 
-const restoreOrderStock = async (order: any) => {
-  if (order.stockRestored) return;
-  for (const item of order.items) {
-    if (item.product) {
-      await Product.findByIdAndUpdate(item.product, {
-        $inc: { stock: item.quantity, totalSold: -item.quantity }
-      });
-    }
-  }
-  order.stockRestored = true;
-};
-
 // POST /api/orders — Place Order (Guest or Authenticated Customer)
-router.post('/', optionalCustomerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/', orderLimiter, optionalCustomerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
   const deductedItems: Array<{ productId: any; quantity: number }> = [];
+  let cleanIdempotencyKey: string | undefined;
+  let orderCreated = false;
 
   try {
     if (!isDatabaseConnected()) {
@@ -37,8 +29,8 @@ router.post('/', optionalCustomerAuth, async (req: AuthRequest, res: Response): 
     const { customer, shippingAddress, items, couponCode, paymentMethod, idempotencyKey, cartId } = req.body;
 
     // Duplicate order submission guard via idempotencyKey
-    const cleanIdempotencyKey = typeof idempotencyKey === 'string' && idempotencyKey.trim().length >= 8
-      ? idempotencyKey.trim()
+    cleanIdempotencyKey = typeof idempotencyKey === 'string' && idempotencyKey.trim().length >= 8
+      ? idempotencyKey.trim().slice(0, 100)
       : undefined;
     if (cleanIdempotencyKey) {
       const existingOrder = await Order.findOne({ idempotencyKey: cleanIdempotencyKey });
@@ -169,7 +161,7 @@ router.post('/', optionalCustomerAuth, async (req: AuthRequest, res: Response): 
       validatedItems.push({
         product: product._id,
         name: product.name,
-        image: product.images[0] || '',
+        image: product.image || product.images?.[0] || '',
         price: product.price,
         salePrice: product.salePrice,
         quantity: reqItem.quantity,
@@ -288,9 +280,11 @@ router.post('/', optionalCustomerAuth, async (req: AuthRequest, res: Response): 
       user: req.user?._id,
       idempotencyKey: cleanIdempotencyKey,
       customer: {
-        name: customer.name.trim(),
-        mobile: customer.mobile.trim(),
-        email: customer.email?.trim() || req.user?.email || ''
+        name: String(customer.name).trim(),
+        mobile: String(customer.mobile).trim(),
+        email: typeof customer.email === 'string' && customer.email.trim()
+          ? customer.email.trim().toLowerCase()
+          : (req.user?.email || '').toLowerCase()
       },
       shippingAddress: {
         house: shippingAddress.house.trim(),
@@ -310,6 +304,7 @@ router.post('/', optionalCustomerAuth, async (req: AuthRequest, res: Response): 
         total
       },
       couponCode: appliedCoupon ? appliedCoupon.code : undefined,
+      cartId: typeof cartId === 'string' && cartId.trim() ? cartId.trim().slice(0, 64) : undefined,
       paymentMethod,
       paymentStatus: 'pending',
       razorpayOrderId,
@@ -324,6 +319,8 @@ router.post('/', optionalCustomerAuth, async (req: AuthRequest, res: Response): 
         }
       ],
     });
+
+    orderCreated = true;
 
     await Payment.create({
       order: order._id,
@@ -340,8 +337,8 @@ router.post('/', optionalCustomerAuth, async (req: AuthRequest, res: Response): 
       await Coupon.findByIdAndUpdate(appliedCoupon._id, { $inc: { usedCount: 1 } });
     }
 
-    if (paymentMethod === 'cod' && typeof cartId === 'string' && cartId.trim()) {
-      await Cart.findOneAndUpdate({ cartId: cartId.trim() }, { $set: { items: [] }, $unset: { couponCode: 1 } });
+    if (paymentMethod === 'cod' && order.cartId) {
+      await Cart.findOneAndUpdate({ cartId: order.cartId }, { $set: { items: [] }, $unset: { couponCode: 1 } });
     }
 
     res.status(201).json({
@@ -357,23 +354,49 @@ router.post('/', optionalCustomerAuth, async (req: AuthRequest, res: Response): 
       }
     });
   } catch (error: any) {
+    if (orderCreated) {
+      // The order was saved, so keep its inventory reservation. Stale unpaid
+      // orders are cleaned up by the scheduled cleanup job.
+      console.error('Post-order processing error:', error);
+      res.status(500).json({ success: false, message: 'Order was created, but finalizing it failed. Please contact support before paying again.' });
+      return;
+    }
+
+    if (error?.code === 11000 && cleanIdempotencyKey) {
+      // Another request created the order with the same idempotency key first.
+      const existingOrder = await Order.findOne({ idempotencyKey: cleanIdempotencyKey }).catch(() => null);
+      if (existingOrder) {
+        res.status(200).json({
+          success: true,
+          message: 'Order already processed',
+          duplicate: true,
+          data: {
+            orderId: existingOrder.orderId,
+            _id: existingOrder._id,
+            total: existingOrder.pricing.total,
+            paymentMethod: existingOrder.paymentMethod,
+            razorpayOrderId: existingOrder.razorpayOrderId,
+            razorpayKeyId: existingOrder.paymentMethod === 'razorpay' ? process.env.RAZORPAY_KEY_ID : undefined
+          }
+        });
+        return;
+      }
+    }
+
     for (const d of deductedItems) {
       await Product.findByIdAndUpdate(d.productId, { $inc: { stock: d.quantity, totalSold: -d.quantity } }).catch(() => {});
     }
     console.error('Order creation error:', error);
-    res.status(500).json({ success: false, message: error.message || 'Server error creating order' });
+    res.status(500).json({ success: false, message: 'Unable to create your order right now. Please try again.' });
   }
 });
 
 // GET /api/orders/my-orders — Authenticated Customer Order History
 router.get('/my-orders', customerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const queryFilters: any[] = [{ user: req.user._id }];
-    if (req.user.email) {
-      queryFilters.push({ 'customer.email': req.user.email.toLowerCase() });
-    }
-
-    const orders = await Order.find({ $or: queryFilters }).sort({ createdAt: -1 });
+    // Only orders explicitly linked to this account are returned. Guest orders
+    // are never attached by matching an unverified email address.
+    const orders = await Order.find({ user: req.user._id }).sort({ createdAt: -1 });
     res.json({ success: true, data: orders });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message || 'Unable to load your orders.' });
@@ -381,7 +404,7 @@ router.get('/my-orders', customerAuth, async (req: AuthRequest, res: Response): 
 });
 
 // POST /api/orders/track — Secure Track My Order
-router.post('/track', async (req: Request, res: Response): Promise<void> => {
+router.post('/track', orderLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     if (!isDatabaseConnected()) {
       res.status(503).json({ success: false, message: 'Database connection unavailable.' });
@@ -389,14 +412,14 @@ router.post('/track', async (req: Request, res: Response): Promise<void> => {
     }
 
     const { orderId, mobile } = req.body;
-    if (!orderId || !mobile) {
+    if (typeof orderId !== 'string' || typeof mobile !== 'string' || !orderId.trim() || !mobile.trim()) {
       res.status(400).json({ success: false, message: 'Please provide both Order ID and registered Mobile Number' });
       return;
     }
 
     const order = await Order.findOne({
-      orderId: orderId.trim().toUpperCase(),
-      'customer.mobile': mobile.trim()
+      orderId: orderId.trim().slice(0, 64).toUpperCase(),
+      'customer.mobile': mobile.trim().slice(0, 20)
     });
 
     if (!order) {
@@ -416,8 +439,14 @@ router.post('/track', async (req: Request, res: Response): Promise<void> => {
   }
 });
 
+const isOrderOwner = (order: any, user: any, mobile: unknown): boolean => {
+  const isOwner = Boolean(user && order.user?.toString() === user._id.toString());
+  const matchesMobile = Boolean(mobile && String(mobile).trim() && String(mobile).trim() === order.customer.mobile);
+  return isOwner || matchesMobile;
+};
+
 // POST /api/orders/:orderId/cancel — Customer cancels eligible order
-router.post('/:orderId/cancel', optionalCustomerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/:orderId/cancel', orderLimiter, optionalCustomerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { mobile, reason } = req.body;
     const order = await Order.findOne({ orderId: req.params.orderId.toUpperCase() });
@@ -426,13 +455,18 @@ router.post('/:orderId/cancel', optionalCustomerAuth, async (req: AuthRequest, r
       return;
     }
 
-    const isOwner = req.user && (
-      order.user?.toString() === req.user._id.toString() ||
-      (req.user.email && order.customer.email?.toLowerCase() === req.user.email.toLowerCase())
-    );
-    const matchesMobile = mobile && String(mobile).trim() === order.customer.mobile;
-    if (!isOwner && !matchesMobile) {
+    if (!isOrderOwner(order, req.user, mobile)) {
       res.status(403).json({ success: false, message: 'Unauthorized to cancel this order' });
+      return;
+    }
+
+    if (order.paymentStatus === 'paid' || order.paymentStatus === 'refunded') {
+      res.status(400).json({
+        success: false,
+        message: order.paymentStatus === 'refunded'
+          ? 'This order has already been refunded.'
+          : 'Paid orders cannot be cancelled online because the payment must be refunded. Please contact support to request a refund.'
+      });
       return;
     }
 
@@ -441,9 +475,9 @@ router.post('/:orderId/cancel', optionalCustomerAuth, async (req: AuthRequest, r
       return;
     }
 
-    await restoreOrderStock(order);
+    await releaseOrderReservations(order);
     order.orderStatus = 'cancelled';
-    order.cancellationReason = typeof reason === 'string' ? reason.trim() : 'Cancelled by customer';
+    order.cancellationReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 300) : 'Cancelled by customer';
     order.statusHistory.push({
       status: 'cancelled',
       timestamp: new Date(),
@@ -458,7 +492,7 @@ router.post('/:orderId/cancel', optionalCustomerAuth, async (req: AuthRequest, r
 });
 
 // POST /api/orders/:orderId/return — Customer requests return for delivered order
-router.post('/:orderId/return', optionalCustomerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/:orderId/return', orderLimiter, optionalCustomerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { mobile, reason } = req.body;
     const order = await Order.findOne({ orderId: req.params.orderId.toUpperCase() });
@@ -467,12 +501,7 @@ router.post('/:orderId/return', optionalCustomerAuth, async (req: AuthRequest, r
       return;
     }
 
-    const isOwner = req.user && (
-      order.user?.toString() === req.user._id.toString() ||
-      (req.user.email && order.customer.email?.toLowerCase() === req.user.email.toLowerCase())
-    );
-    const matchesMobile = mobile && String(mobile).trim() === order.customer.mobile;
-    if (!isOwner && !matchesMobile) {
+    if (!isOrderOwner(order, req.user, mobile)) {
       res.status(403).json({ success: false, message: 'Unauthorized to request return for this order' });
       return;
     }
@@ -483,7 +512,7 @@ router.post('/:orderId/return', optionalCustomerAuth, async (req: AuthRequest, r
     }
 
     order.orderStatus = 'return_requested';
-    order.returnReason = typeof reason === 'string' && reason.trim() ? reason.trim() : 'Return requested by customer';
+    order.returnReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 500) : 'Return requested by customer';
     order.statusHistory.push({
       status: 'return_requested',
       timestamp: new Date(),
@@ -497,8 +526,8 @@ router.post('/:orderId/return', optionalCustomerAuth, async (req: AuthRequest, r
   }
 });
 
-// GET /api/orders/:orderId (protected by owner session or mobile query)
-router.get('/:orderId', optionalCustomerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+// GET /api/orders/:orderId (protected by owner session or registered mobile)
+router.get('/:orderId', orderLimiter, optionalCustomerAuth, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { mobile } = req.query;
     const order = await Order.findOne({ orderId: req.params.orderId.toUpperCase() });
@@ -507,12 +536,7 @@ router.get('/:orderId', optionalCustomerAuth, async (req: AuthRequest, res: Resp
       return;
     }
 
-    const isOwner = req.user && (
-      order.user?.toString() === req.user._id.toString() ||
-      (req.user.email && order.customer.email?.toLowerCase() === req.user.email.toLowerCase())
-    );
-    const matchesMobile = typeof mobile === 'string' && mobile.trim() === order.customer.mobile;
-    if (!isOwner && !matchesMobile) {
+    if (!isOrderOwner(order, req.user, mobile)) {
       res.status(403).json({ success: false, message: 'Provide the registered mobile number or sign in to view this order.' });
       return;
     }

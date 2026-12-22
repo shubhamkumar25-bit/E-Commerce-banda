@@ -1,24 +1,42 @@
 import { Router, Request, Response } from 'express';
 import { ContactMessage } from '../models/ContactMessage';
+import { publicFormLimiter } from '../middleware/rateLimit';
 
 const router = Router();
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 // POST /api/contact
-router.post('/', async (req: Request, res: Response): Promise<void> => {
+router.post('/', publicFormLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
-    const { name, email, mobile, subject, message } = req.body;
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const mobile = typeof req.body.mobile === 'string' ? req.body.mobile.trim() : '';
+    const subject = typeof req.body.subject === 'string' ? req.body.subject.trim() : '';
+    const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
 
     if (!name || !email || !subject || !message) {
       res.status(400).json({ success: false, message: 'Please provide name, email, subject, and message' });
       return;
     }
+    if (
+      name.length > 100 ||
+      !EMAIL_PATTERN.test(email) ||
+      email.length > 254 ||
+      mobile.length > 20 ||
+      subject.length > 200 ||
+      message.length > 5000
+    ) {
+      res.status(400).json({ success: false, message: 'Please check the length and format of your details.' });
+      return;
+    }
 
     const contact = await ContactMessage.create({
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      mobile: mobile?.trim(),
-      subject: subject.trim(),
-      message: message.trim()
+      name,
+      email,
+      mobile: mobile || undefined,
+      subject,
+      message
     });
 
     res.status(201).json({
@@ -27,7 +45,8 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
       data: contact
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Server error' });
+    console.error('Contact form error:', error);
+    res.status(500).json({ success: false, message: 'Unable to send your message right now. Please try again later.' });
   }
 });
 

@@ -1,10 +1,28 @@
 import { Router, Request, Response } from 'express';
+import mongoose from 'mongoose';
 import { Review } from '../models/Review';
 import { Product } from '../models/Product';
 import { Order } from '../models/Order';
 import { adminAuth } from '../middleware/auth';
+import { publicFormLimiter } from '../middleware/rateLimit';
 
 const router = Router();
+
+const recalculateProductRating = async (productId: any): Promise<void> => {
+  const approvedReviews = await Review.find({
+    product: productId,
+    isApproved: true,
+    isVerifiedPurchase: true
+  });
+  const avg = approvedReviews.length > 0
+    ? approvedReviews.reduce((sum, review) => sum + review.rating, 0) / approvedReviews.length
+    : 0;
+
+  await Product.findByIdAndUpdate(productId, {
+    averageRating: Math.round(avg * 10) / 10,
+    totalReviews: approvedReviews.length
+  });
+};
 
 // GET /api/reviews/featured/list — Approved verified reviews across store for testimonials
 router.get('/featured/list', async (_req: Request, res: Response): Promise<void> => {
@@ -20,7 +38,8 @@ router.get('/featured/list', async (_req: Request, res: Response): Promise<void>
 
     res.json({ success: true, data: reviews });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Server error' });
+    console.error('Featured reviews error:', error);
+    res.status(500).json({ success: false, message: 'Unable to load reviews.' });
   }
 });
 
@@ -35,23 +54,42 @@ router.get('/:productId', async (req: Request, res: Response): Promise<void> => 
 
     res.json({ success: true, data: reviews });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Server error' });
+    console.error('Product reviews error:', error);
+    res.status(500).json({ success: false, message: 'Unable to load reviews.' });
   }
 });
 
 // POST /api/reviews — Customer submit review
-router.post('/', async (req: Request, res: Response): Promise<void> => {
+router.post('/', publicFormLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
-    const { productId, customerName, customerMobile, orderId, rating, title, comment } = req.body;
+    const productId = typeof req.body.productId === 'string' ? req.body.productId.trim() : '';
+    const customerName = typeof req.body.customerName === 'string' ? req.body.customerName.trim() : '';
+    const customerMobile = typeof req.body.customerMobile === 'string' ? req.body.customerMobile.trim() : '';
+    const orderId = typeof req.body.orderId === 'string' ? req.body.orderId.trim().toUpperCase() : '';
+    const rating = Number(req.body.rating);
+    const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+    const comment = typeof req.body.comment === 'string' ? req.body.comment.trim() : '';
 
-    if (!productId || !customerName || !customerMobile || !orderId || !rating || !comment) {
+    if (!mongoose.isValidObjectId(productId) || !customerName || !customerMobile || !orderId || !rating || !comment) {
       res.status(400).json({ success: false, message: 'Product, customer, delivered order, rating and comment are required' });
+      return;
+    }
+    if (
+      customerName.length > 80 ||
+      customerMobile.length > 20 ||
+      !Number.isInteger(rating) ||
+      rating < 1 ||
+      rating > 5 ||
+      title.length > 120 ||
+      comment.length > 2000
+    ) {
+      res.status(400).json({ success: false, message: 'Please check the rating and length of your review.' });
       return;
     }
 
     const verifiedOrder = await Order.findOne({
-      orderId: String(orderId).trim(),
-      'customer.mobile': String(customerMobile).trim(),
+      orderId,
+      'customer.mobile': customerMobile,
       orderStatus: 'delivered',
       'items.product': productId
     });
@@ -60,15 +98,24 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    const duplicate = await Review.exists({
+      order: verifiedOrder._id,
+      product: productId
+    });
+    if (duplicate) {
+      res.status(409).json({ success: false, message: 'You have already reviewed this product for this order.' });
+      return;
+    }
+
     const review = await Review.create({
       product: productId,
       order: verifiedOrder._id,
-      customerName: customerName.trim(),
-      customerMobile: customerMobile.trim(),
-      rating: Number(rating),
-      title: title?.trim(),
-      comment: comment.trim(),
-      isApproved: false, // Moderated by default
+      customerName,
+      customerMobile,
+      rating,
+      title: title || undefined,
+      comment,
+      isApproved: false,
       isVerifiedPurchase: true
     });
 
@@ -78,7 +125,8 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
       data: review
     });
   } catch (error: any) {
-    res.status(400).json({ success: false, message: error.message });
+    console.error('Review submission error:', error);
+    res.status(400).json({ success: false, message: 'Unable to submit review. Please check your details and try again.' });
   }
 });
 
@@ -97,18 +145,12 @@ router.patch('/:id/approve', adminAuth, async (req: Request, res: Response): Pro
     review.isApproved = true;
     await review.save();
 
-    // Recalculate product rating
-    const approvedReviews = await Review.find({ product: review.product, isApproved: true, isVerifiedPurchase: true });
-    const avg = approvedReviews.reduce((sum, r) => sum + r.rating, 0) / approvedReviews.length;
-
-    await Product.findByIdAndUpdate(review.product, {
-      averageRating: Math.round(avg * 10) / 10,
-      totalReviews: approvedReviews.length
-    });
+    await recalculateProductRating(review.product);
 
     res.json({ success: true, message: 'Review approved', data: review });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Approve review error:', error);
+    res.status(500).json({ success: false, message: 'Unable to approve review.' });
   }
 });
 
@@ -121,22 +163,13 @@ router.delete('/:id', adminAuth, async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    // Recalculate product rating
-    const approvedReviews = await Review.find({ product: review.product, isApproved: true, isVerifiedPurchase: true });
-    const avg = approvedReviews.length > 0
-      ? approvedReviews.reduce((sum, r) => sum + r.rating, 0) / approvedReviews.length
-      : 0;
-
-    await Product.findByIdAndUpdate(review.product, {
-      averageRating: Math.round(avg * 10) / 10,
-      totalReviews: approvedReviews.length
-    });
+    await recalculateProductRating(review.product);
 
     res.json({ success: true, message: 'Review removed' });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Delete review error:', error);
+    res.status(500).json({ success: false, message: 'Unable to remove review.' });
   }
 });
 
 export default router;
-

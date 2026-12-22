@@ -64,11 +64,41 @@ export const AdminCoupons: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    const value = Number(form.value);
+    if (!Number.isFinite(value) || value <= 0) {
+      setError('Discount value must be a positive number.');
+      return;
+    }
+    if (form.type === 'percentage' && value > 100) {
+      setError('Percentage discount cannot exceed 100%.');
+      return;
+    }
+    const minOrderValue = Number(form.minOrderValue || 0);
+    if (!Number.isFinite(minOrderValue) || minOrderValue < 0) {
+      setError('Minimum order value must be zero or more.');
+      return;
+    }
+    if (form.maxDiscount) {
+      const maxDiscount = Number(form.maxDiscount);
+      if (!Number.isFinite(maxDiscount) || maxDiscount < 0) {
+        setError('Maximum discount cap must be zero or more.');
+        return;
+      }
+    }
+    if (form.usageLimit) {
+      const usageLimit = Number(form.usageLimit);
+      if (!Number.isInteger(usageLimit) || usageLimit < 1) {
+        setError('Usage limit must be a whole number of 1 or more.');
+        return;
+      }
+    }
+
     const payload = {
       code: form.code.trim().toUpperCase(),
       type: form.type,
-      value: Number(form.value),
-      minOrderValue: Number(form.minOrderValue || 0),
+      value,
+      minOrderValue,
       maxDiscount: form.maxDiscount ? Number(form.maxDiscount) : undefined,
       usageLimit: form.usageLimit ? Number(form.usageLimit) : undefined,
       expiryDate: form.expiryDate || undefined,
@@ -201,7 +231,7 @@ export const AdminCoupons: React.FC = () => {
               </div>
               <div>
                 <label className="block font-bold text-forest uppercase mb-1">Discount Value *</label>
-                <input required type="number" min="1" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                <input required type="number" min="1" max={form.type === 'percentage' ? 100 : undefined} step={form.type === 'percentage' ? 1 : '0.01'} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div>
                 <label className="block font-bold text-forest uppercase mb-1">Min Order Value (₹)</label>

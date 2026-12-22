@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertTriangle, Leaf } from 'lucide-react';
 import { ingredients, suppliedFormulaTotal } from '../data/ingredients';
 import { IngredientCard } from '../components/common/IngredientCard';
+import { SITE } from '../config/site';
 
 export const Ingredients: React.FC = () => (
   <main className="bg-[#FAF8F0] text-[#26352C] py-12 sm:py-16">
@@ -35,7 +36,11 @@ export const Ingredients: React.FC = () => (
             <p className="mt-1 leading-relaxed text-[#4E5F54]">
               The 36 listed quantities add up to <strong className="text-[#174D35]">{suppliedFormulaTotal} g</strong>,
               while the product is labeled as 100 g. Quantities have been preserved as supplied; botanical
-              identities and traditional purposes are presented for informational clarity.
+              identities and traditional purposes are presented for informational clarity. For questions about
+              the final formula or product packaging, contact{' '}
+              <a href={`mailto:${SITE.email}`} className="font-bold text-[#174D35] underline">{SITE.email}</a>
+              {' '}or{' '}
+              <a href={`tel:${SITE.phone}`} className="font-bold text-[#174D35] underline">{SITE.phoneDisplay}</a>.
             </p>
           </div>
         </div>

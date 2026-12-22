@@ -53,7 +53,7 @@ app.use(cors({
   credentials: true
 }));
 
-app.use(morgan('dev'));
+app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
 // Static serving for local uploads directory
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
@@ -61,8 +61,8 @@ app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 // Webhook raw body parser MUST be mounted before express.json()
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
 
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 const requireDatabase = (_req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (!isDatabaseConnected()) {
@@ -73,20 +73,20 @@ const requireDatabase = (_req: express.Request, res: express.Response, next: exp
 };
 
 // API Routes
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', requireDatabase, authRoutes);
 app.use('/api/products', requireDatabase, productRoutes);
 app.use('/api/categories', requireDatabase, categoryRoutes);
-app.use('/api/orders', orderRoutes);
+app.use('/api/orders', requireDatabase, orderRoutes);
 app.use('/api/cart', requireDatabase, cartRoutes);
-app.use('/api/payments', paymentRoutes);
-app.use('/api/coupons', couponRoutes);
+app.use('/api/payments', requireDatabase, paymentRoutes);
+app.use('/api/coupons', requireDatabase, couponRoutes);
 app.use('/api/blogs', requireDatabase, blogRoutes);
-app.use('/api/reviews', reviewRoutes);
-app.use('/api/contact', contactRoutes);
-app.use('/api/subscribers', subscriberRoutes);
-app.use('/api/store', storeRoutes);
+app.use('/api/reviews', requireDatabase, reviewRoutes);
+app.use('/api/contact', requireDatabase, contactRoutes);
+app.use('/api/subscribers', requireDatabase, subscriberRoutes);
+app.use('/api/store', requireDatabase, storeRoutes);
 app.use('/api/leadership', requireDatabase, leadershipRoutes);
-app.use('/api/admin', adminRoutes);
+app.use('/api/admin', requireDatabase, adminRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -99,6 +99,11 @@ app.get('/api/health', (req, res) => {
     location: 'Bangalipura, Banda, Uttar Pradesh - 210001, India',
     timestamp: new Date().toISOString()
   });
+});
+
+// Unknown API route
+app.use('/api', (_req, res) => {
+  res.status(404).json({ success: false, message: 'API endpoint not found.' });
 });
 
 // Centralized error handler

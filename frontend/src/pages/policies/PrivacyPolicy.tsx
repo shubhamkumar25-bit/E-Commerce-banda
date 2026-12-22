@@ -4,7 +4,7 @@ export const PrivacyPolicy: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto px-4 py-12 space-y-6">
       <h1 className="font-serif text-3xl font-extrabold text-forest">Privacy Policy</h1>
-      <p className="text-xs text-slate-500">Last updated: {new Date().toLocaleDateString()}</p>
+      <p className="text-xs text-slate-500">Last updated: 22 December 2026</p>
 
       <div className="bg-white p-8 rounded-3xl border border-cream-dark text-slate-700 text-sm space-y-4 leading-relaxed">
         <h2 className="font-serif font-bold text-lg text-forest">1. Introduction</h2>

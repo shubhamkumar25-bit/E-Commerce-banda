@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { Product } from '../../models/Product';
+import { parsePagination } from '../../utils/pagination';
+import { escapeRegex, parseSearchTerm } from '../../utils/safeRegex';
 
 const router = Router();
 
@@ -13,28 +15,30 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       query.category = category;
     }
 
-    if (search) {
+    const searchTerm = parseSearchTerm(search);
+    if (searchTerm) {
+      const pattern = escapeRegex(searchTerm);
       query.$or = [
-        { name: { $regex: search as string, $options: 'i' } },
-        { sku: { $regex: search as string, $options: 'i' } }
+        { name: { $regex: pattern, $options: 'i' } },
+        { sku: { $regex: pattern, $options: 'i' } }
       ];
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const { page: pageNum, limit: limitNum, skip } = parsePagination(page, limit, 20, 100);
     const total = await Product.countDocuments(query);
     const products = await Product.find(query)
       .populate('category', 'name slug')
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(Number(limit));
+      .limit(limitNum);
 
     res.json({
       success: true,
       data: {
         products,
         total,
-        page: Number(page),
-        pages: Math.ceil(total / Number(limit))
+        page: pageNum,
+        pages: Math.ceil(total / limitNum)
       }
     });
   } catch (error: any) {

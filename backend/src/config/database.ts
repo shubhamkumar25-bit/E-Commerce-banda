@@ -73,14 +73,14 @@ async function initDefaultSettings() {
       { key: 'location', value: 'BANGALIPURA, BANDA, UTTAR PRADESH - 210001, INDIA' },
     ];
 
-    const requiredBrandSettings = new Set(['brandName', 'companyName', 'tagline', 'phone', 'email', 'location']);
+    // Only seed missing settings. Existing values (including admin edits) must
+    // never be overwritten on server restart.
     for (const item of defaultSettings) {
-      if (requiredBrandSettings.has(item.key)) {
-        await WebsiteSettings.findOneAndUpdate({ key: item.key }, item, { upsert: true, new: true });
-      } else {
-        const exists = await WebsiteSettings.findOne({ key: item.key });
-        if (!exists) await WebsiteSettings.create(item);
-      }
+      await WebsiteSettings.findOneAndUpdate(
+        { key: item.key },
+        { $setOnInsert: { key: item.key, value: item.value } },
+        { upsert: true, new: true }
+      );
     }
   } catch (err) {
     console.error('Failed to init settings:', err);
